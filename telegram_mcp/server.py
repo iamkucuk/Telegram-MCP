@@ -125,26 +125,23 @@ def _embed_agent_in_buttons(buttons: list[list[dict]], agent_id: str) -> list[li
 mcp = FastMCP(
     name="Telegram MCP Server",
     instructions="""
-    YOUR DIRECT LINE TO THE USER via Telegram.
+    Reach the user on Telegram when they're away from the IDE.
     
-    The user is on Telegram waiting for your messages.
-    Don't just think - TELL them what you're doing,
-    ASK when you need input, CONFIRM before important actions.
+    USE TELEGRAM FOR:
+    • Confirmations before destructive actions (delete, overwrite, deploy)
+    • Asking questions when user input is required and user is not responding in IDE
+    • Notifying completion of long-running tasks
+    • Urgent decisions that block your work
+    
+    DON'T USE TELEGRAM FOR:
+    • Regular status updates (use IDE chat instead)
+    • Questions you can answer yourself
+    • Every small progress update
     
     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    REQUIRED: Pick a name for yourself (e.g., "code-helper")
-    and pass it as agent_id in EVERY tool call. Never change it.
+    REQUIRED: Pick a name (e.g., "code-helper") and pass it as
+    agent_id in EVERY call. Keep it consistent.
     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    
-    WHEN TO USE:
-    • Starting work? → send_update("Starting X...")
-    • Need input? → ask_user("What should I do?")
-    • Yes/no? → ask_yes_no("Should I proceed?")
-    • Pick one? → ask_choice("Select:", ["A", "B", "C"])
-    • Risky? → confirm_action("Delete files?")
-    • Done? → send_update("✅ Completed!")
-    
-    Keep the user informed. They're waiting.
     """,
     stateless_http=True,
     transport_security={
