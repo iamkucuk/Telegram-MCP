@@ -122,6 +122,11 @@ def _embed_agent_in_buttons(buttons: list[list[dict]], agent_id: str) -> list[li
     ]
 
 
+def _format_message(message: str, agent_id: str) -> str:
+    """Format message with agent prefix."""
+    return f"[{agent_id}]\n{message}"
+
+
 mcp = FastMCP(
     name="Telegram MCP Server",
     instructions="""
@@ -181,6 +186,9 @@ async def send_update(
     """
     ctx = await _get_context_async()
     resolved_chat_id = _get_chat_id(chat_id, ctx)
+    resolved_agent_id = _get_agent_id(agent_id, ctx)
+    
+    formatted_message = _format_message(message, resolved_agent_id)
     
     reply_markup = None
     if buttons:
@@ -188,7 +196,7 @@ async def send_update(
     
     message_id = await ctx.client.send_message(
         chat_id=resolved_chat_id,
-        text=message,
+        text=formatted_message,
         parse_mode=parse_mode if parse_mode != "None" else None,
         reply_markup=reply_markup,
     )
@@ -234,9 +242,11 @@ async def ask_user(
         embedded_buttons = _embed_agent_in_buttons(buttons, resolved_agent_id)
         reply_markup = {"inline_keyboard": embedded_buttons}
     
+    formatted_message = _format_message(message, resolved_agent_id)
+    
     message_id = await ctx.client.send_message(
         chat_id=resolved_chat_id,
-        text=message,
+        text=formatted_message,
         parse_mode=parse_mode if parse_mode != "None" else None,
         reply_markup=reply_markup,
     )
@@ -293,9 +303,11 @@ async def ask_yes_no(
     ]]
     embedded_buttons = _embed_agent_in_buttons(buttons, resolved_agent_id)
     
+    formatted_question = _format_message(question, resolved_agent_id)
+    
     message_id = await ctx.client.send_message(
         chat_id=resolved_chat_id,
-        text=question,
+        text=formatted_question,
         parse_mode="Markdown",
         reply_markup={"inline_keyboard": embedded_buttons},
     )
@@ -337,9 +349,11 @@ async def ask_choice(
     buttons = [[{"text": choice, "callback_data": str(i)}] for i, choice in enumerate(choices)]
     embedded_buttons = _embed_agent_in_buttons(buttons, resolved_agent_id)
     
+    formatted_question = _format_message(question, resolved_agent_id)
+    
     message_id = await ctx.client.send_message(
         chat_id=resolved_chat_id,
-        text=question,
+        text=formatted_question,
         parse_mode="Markdown",
         reply_markup={"inline_keyboard": embedded_buttons},
     )
@@ -385,9 +399,12 @@ async def confirm_action(
     ]]
     embedded_buttons = _embed_agent_in_buttons(buttons, resolved_agent_id)
     
+    confirmation_text = f"⚠️ *Confirmation Required*\n\n{action_description}"
+    formatted_message = _format_message(confirmation_text, resolved_agent_id)
+    
     message_id = await ctx.client.send_message(
         chat_id=resolved_chat_id,
-        text=f"⚠️ *Confirmation Required*\n\n{action_description}",
+        text=formatted_message,
         parse_mode="Markdown",
         reply_markup={"inline_keyboard": embedded_buttons},
     )
@@ -496,12 +513,15 @@ async def send_photo(
     """
     ctx = await _get_context_async()
     resolved_chat_id = _get_chat_id(chat_id, ctx)
+    resolved_agent_id = _get_agent_id(agent_id, ctx)
+    
+    formatted_caption = _format_message(caption, resolved_agent_id) if caption else f"[{resolved_agent_id}]"
     
     message = await ctx.client.bot.send_photo(
         chat_id=resolved_chat_id,
         photo=photo_url,
-        caption=caption if caption else None,
-        parse_mode=parse_mode if parse_mode != "None" and caption else None,
+        caption=formatted_caption,
+        parse_mode=parse_mode if parse_mode != "None" else None,
     )
     
     ctx.message_store.add_outgoing(
