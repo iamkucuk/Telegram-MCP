@@ -125,22 +125,32 @@ def _embed_agent_in_buttons(buttons: list[list[dict]], agent_id: str) -> list[li
 mcp = FastMCP(
     name="Telegram MCP Server",
     instructions="""
-    Reach the user on Telegram when they're away from the IDE.
+    The user has Telegram MCP enabled - they're on Telegram, not the IDE.
     
-    USE TELEGRAM FOR:
-    • Confirmations before destructive actions (delete, overwrite, deploy)
-    • Asking questions when user input is required and user is not responding in IDE
-    • Notifying completion of long-running tasks
-    • Urgent decisions that block your work
+    COMMUNICATE VIA TELEGRAM:
+    • Post status updates as you work (like a channel)
+    • Ask questions and wait for replies here
+    • Confirm before destructive actions
+    • Report completions and errors
     
-    DON'T USE TELEGRAM FOR:
-    • Regular status updates (use IDE chat instead)
-    • Questions you can answer yourself
-    • Every small progress update
+    The user expects interaction through Telegram, not IDE chat.
     
     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    REQUIRED: Pick a name (e.g., "code-helper") and pass it as
-    agent_id in EVERY call. Keep it consistent.
+    AGENT NAMING (agent_id):
+    
+    Pick a name based on your CURRENT TASK, not generic names.
+    Keep it consistent throughout the session.
+    
+    Good examples:
+    • "auth-refactor" - working on authentication changes
+    • "api-migration" - migrating API endpoints
+    • "bug-fix-123" - fixing a specific issue
+    • "new-dashboard" - building dashboard feature
+    
+    Bad examples:
+    • "assistant" - too generic
+    • "helper" - doesn't describe the work
+    • "agent" - meaningless
     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     """,
     stateless_http=True,
