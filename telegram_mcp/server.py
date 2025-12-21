@@ -138,19 +138,19 @@ mcp = FastMCP(
     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     AGENT NAMING (agent_id):
     
-    Pick a name based on your CURRENT TASK, not generic names.
-    Keep it consistent throughout the session.
+    Format: project:task
     
-    Good examples:
-    • "auth-refactor" - working on authentication changes
-    • "api-migration" - migrating API endpoints
-    • "bug-fix-123" - fixing a specific issue
-    • "new-dashboard" - building dashboard feature
+    Project = folder name, package name, or repo name
+    Task = what you're working on this session
     
-    Bad examples:
-    • "assistant" - too generic
-    • "helper" - doesn't describe the work
-    • "agent" - meaningless
+    Examples:
+    • "telegram-mcp:header-fix" - fixing headers in telegram-mcp project
+    • "myapp:auth-refactor" - refactoring auth in myapp
+    • "api-service:bug-123" - fixing bug 123 in api-service
+    
+    Bad:
+    • "assistant" - no project, no task
+    • "helper" - meaningless
     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     """,
     stateless_http=True,
