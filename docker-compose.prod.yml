@@ -1,0 +1,35 @@
+# Production deployment for juno server (Multi-tenant)
+# Deploy via Portainer Stack or: docker-compose -f docker-compose.prod.yml up -d
+#
+# After deployment, configure in Nginx Proxy Manager:
+# - Domain: telegram-mcp.furkankucuk.net (or your domain)
+# - Forward to: telegram-mcp:8000
+# - Enable SSL with Let's Encrypt
+#
+# Shared bot mode: Set TELEGRAM_BOT_TOKEN env var, users only need chat_id
+# Multi-tenant mode: Don't set env var, users provide their own token via header
+
+services:
+  telegram-mcp:
+    build: .
+    container_name: telegram-mcp
+    restart: unless-stopped
+    environment:
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+    networks:
+      - proxy-net
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+networks:
+  proxy-net:
+    external: true

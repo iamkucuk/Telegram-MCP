@@ -1,0 +1,402 @@
+"""
+Telegram Client - Wrapper for Telegram Bot API interactions.
+
+Provides a clean async interface for:
+    - Sending messages (fire-and-forget or with tracking)
+    - Running the long-polling listener
+    - Handling incoming messages and routing them to ResponseManager
+
+Design Notes:
+    - Uses python-telegram-bot library (v21+)
+    - Long polling runs as background asyncio task
+    - All API calls are async
+    - No direct dependency on MCP - pure Telegram operations
+"""
+
+import asyncio
+import logging
+from typing import Callable, Awaitable
+
+from telegram import Bot, Update
+from telegram.ext import Application, MessageHandler, CommandHandler, CallbackQueryHandler, filters
+
+from telegram_mcp.message_store import MessageStore
+from telegram_mcp.response_manager import ResponseManager
+
+logger = logging.getLogger(__name__)
+
+
+class TelegramClient:
+    """
+    Async wrapper for Telegram Bot API.
+    
+    Handles all Telegram communication including:
+    - Sending messages to chats
+    - Receiving messages via long polling
+    - Routing incoming messages to ResponseManager for blocking calls
+    - Storing messages in MessageStore for history
+    
+    Attributes:
+        bot: The underlying telegram.Bot instance
+        response_manager: Manager for blocking call correlation
+        message_store: Store for message history
+        _app: The telegram.ext.Application for updates handling
+        _polling_task: Background task running the long-polling loop
+    
+    Example:
+        client = TelegramClient(
+            token="BOT_TOKEN",
+            response_manager=ResponseManager(),
+            message_store=MessageStore(),
+        )
+        await client.start()
+        
+        # Send a message
+        msg_id = await client.send_message(chat_id=123, text="Hello!")
+        
+        # Stop when done
+        await client.stop()
+    """
+    
+    def __init__(
+        self,
+        token: str,
+        response_manager: ResponseManager,
+        message_store: MessageStore,
+    ):
+        """
+        Initialize the Telegram client.
+        
+        Args:
+            token: Telegram Bot API token from @BotFather
+            response_manager: Manager for correlating ask_user calls with replies
+            message_store: Store for message history
+        """
+        self._token = token
+        self.response_manager = response_manager
+        self.message_store = message_store
+        
+        self.bot = Bot(token=token)
+        self._app: Application | None = None
+        self._polling_task: asyncio.Task | None = None
+        self._started = False
+        self._active_chats: dict[int, dict] = {}
+    
+    async def start(self) -> None:
+        """
+        Start the Telegram client and begin listening for messages.
+        
+        This starts the long-polling loop as a background task.
+        Must be called before sending messages or receiving updates.
+        """
+        if self._started:
+            logger.warning("TelegramClient already started")
+            return
+        
+        self._app = (
+            Application.builder()
+            .token(self._token)
+            .build()
+        )
+        
+        self._app.add_handler(CommandHandler("start", self._handle_start))
+        self._app.add_handler(MessageHandler(
+            filters.TEXT & ~filters.COMMAND,
+            self._handle_message,
+        ))
+        self._app.add_handler(CallbackQueryHandler(self._handle_callback))
+        
+        await self._app.initialize()
+        await self._app.start()
+        
+        self._polling_task = asyncio.create_task(
+            self._run_polling(),
+            name="telegram_polling",
+        )
+        
+        self._started = True
+        logger.info("TelegramClient started")
+    
+    async def stop(self) -> None:
+        """
+        Stop the Telegram client and cleanup resources.
+        
+        Signals the polling loop to stop, waits for graceful shutdown,
+        then shuts down the application.
+        """
+        if not self._started:
+            return
+        
+        self._started = False
+        
+        if self._polling_task:
+            try:
+                await asyncio.wait_for(self._polling_task, timeout=5.0)
+            except asyncio.TimeoutError:
+                self._polling_task.cancel()
+                try:
+                    await self._polling_task
+                except asyncio.CancelledError:
+                    pass
+            except asyncio.CancelledError:
+                pass
+            self._polling_task = None
+        
+        if self._app:
+            await self._app.stop()
+            await self._app.shutdown()
+            self._app = None
+        
+        logger.info("TelegramClient stopped")
+    
+    async def _run_polling(self) -> None:
+        """Background task that runs the long-polling loop."""
+        if not self._app:
+            return
+        
+        updater = self._app.updater
+        if updater:
+            try:
+                await updater.start_polling(
+                    drop_pending_updates=True,
+                    allowed_updates=["message", "callback_query"],
+                )
+                
+                while self._started:
+                    await asyncio.sleep(0.1)
+                
+            except Exception as e:
+                logger.error(f"Polling error: {e}")
+            finally:
+                try:
+                    await updater.stop()
+                except Exception:
+                    pass
+    
+    async def _handle_start(self, update: Update, context) -> None:
+        """Handle /start command - sends welcome message with chat ID."""
+        if update.effective_chat and update.message:
+            chat_id = update.effective_chat.id
+            user = update.effective_user
+            
+            user_info = {
+                "chat_id": chat_id,
+                "user_id": user.id if user else None,
+                "username": user.username if user else None,
+                "first_name": user.first_name if user else None,
+                "last_name": user.last_name if user else None,
+            }
+            self._active_chats[chat_id] = user_info
+            
+            # Send welcome message with chat ID and config
+            server_url = "https://telegram-mcp.furkankucuk.net/mcp"
+            
+            await self.bot.send_message(
+                chat_id=chat_id,
+                text=(
+                    f"👋 *Welcome\\!* Your Chat ID:\n\n"
+                    f"`{chat_id}`\n\n"
+                    f"Add to your MCP config \\(restart IDE after\\):\n\n"
+                    f"*Cursor / Kilo Code / Cline*\n"
+                    f"```json\n"
+                    f'{{"mcpServers": {{"telegram": {{"url": "{server_url}", "headers": {{"X-Chat-Id": "{chat_id}"}}}}}}}}\n'
+                    f"```\n\n"
+                    f"*Windsurf*\n"
+                    f"```json\n"
+                    f'{{"mcpServers": {{"telegram": {{"serverUrl": "{server_url}", "headers": {{"X-Chat-Id": "{chat_id}"}}}}}}}}\n'
+                    f"```\n\n"
+                    f"*Claude Code*\n"
+                    f"```\n"
+                    f"claude mcp add telegram {server_url} \\-\\-header \"X\\-Chat\\-Id: {chat_id}\"\n"
+                    f"```"
+                ),
+                parse_mode="MarkdownV2",
+            )
+            logger.info(f"User started bot: chat_id={chat_id}, username={user_info.get('username')}")
+    
+    async def _handle_message(self, update: Update, context) -> None:
+        """
+        Handle incoming text messages.
+        
+        Routes messages to ResponseManager if there's a pending ask_user,
+        and stores all messages in MessageStore.
+        """
+        if not update.message or not update.message.text:
+            return
+        
+        chat_id = update.effective_chat.id if update.effective_chat else None
+        if chat_id is None:
+            return
+        
+        message_id = update.message.message_id
+        text = update.message.text
+        reply_to = None
+        
+        if update.message.reply_to_message:
+            reply_to = update.message.reply_to_message.message_id
+        
+        self.message_store.add_incoming(
+            chat_id=chat_id,
+            message_id=message_id,
+            text=text,
+            reply_to_message_id=reply_to,
+        )
+        
+        # Try reply-to-message routing first (most accurate)
+        resolved = False
+        if reply_to:
+            agent_id = self.response_manager.get_agent_for_message(chat_id, reply_to)
+            if agent_id and self.response_manager.resolve(chat_id, text, agent_id):
+                logger.debug(f"Resolved via reply-to for chat {chat_id}, agent {agent_id}")
+                resolved = True
+        
+        # Fallback: only allow plain text if exactly ONE agent is waiting
+        if not resolved:
+            pending_agents = self.response_manager.get_pending_agent_ids(chat_id)
+            if len(pending_agents) == 1:
+                # Single agent waiting - safe to route without reply-to
+                agent_id = pending_agents[0]
+                if self.response_manager.resolve(chat_id, text, agent_id):
+                    logger.debug(f"Resolved for single pending agent {agent_id}")
+                    resolved = True
+            elif len(pending_agents) > 1:
+                # Multiple agents waiting - require reply-to
+                await self.bot.send_message(
+                    chat_id=chat_id,
+                    text=(
+                        "⚠️ Multiple agents are waiting for your response.\n\n"
+                        "Please **reply to the specific message** you want to respond to "
+                        "(long-press the message → Reply)."
+                    ),
+                    parse_mode="Markdown",
+                )
+                logger.info(f"Rejected plain text: {len(pending_agents)} agents pending for chat {chat_id}")
+        
+        if not resolved:
+            logger.debug(f"No pending request for chat {chat_id}, message stored")
+    
+    async def _handle_callback(self, update: Update, context) -> None:
+        """
+        Handle inline keyboard button presses.
+        
+        Treats button callback data as a reply text and resolves pending requests.
+        """
+        query = update.callback_query
+        if not query:
+            logger.warning("Callback query is None")
+            return
+        
+        logger.info(f"Received callback query: data={query.data}")
+        
+        await query.answer()
+        
+        chat_id = query.message.chat_id if query.message else None
+        if chat_id is None:
+            logger.warning("Could not get chat_id from callback query")
+            return
+        
+        raw_callback_data = query.data or ""
+        logger.info(f"Processing callback: chat_id={chat_id}, raw_data={raw_callback_data}")
+        
+        # Parse agent_id from callback_data (format: "agent_id:actual_data")
+        if ":" in raw_callback_data:
+            agent_id, callback_data = raw_callback_data.split(":", 1)
+        else:
+            agent_id = None
+            callback_data = raw_callback_data
+        
+        self.message_store.add_incoming(
+            chat_id=chat_id,
+            message_id=query.message.message_id if query.message else 0,
+            text=f"[Button: {callback_data}]",
+        )
+        
+        resolved = False
+        
+        # If agent_id was embedded in callback, route directly to that agent
+        if agent_id:
+            if self.response_manager.resolve(chat_id, callback_data, agent_id):
+                logger.info(f"Resolved callback for chat {chat_id}, agent {agent_id}")
+                resolved = True
+        
+        # Fallback: try all pending agents (FIFO)
+        if not resolved:
+            pending_agents = self.response_manager.get_pending_agent_ids(chat_id)
+            for aid in pending_agents:
+                if self.response_manager.resolve(chat_id, callback_data, aid):
+                    logger.info(f"Resolved callback via FIFO for chat {chat_id}, agent {aid}")
+                    resolved = True
+                    break
+        
+        if not resolved:
+            logger.warning(f"No pending request found for chat {chat_id}")
+    
+    async def send_message(
+        self,
+        chat_id: int,
+        text: str,
+        reply_to_message_id: int | None = None,
+        parse_mode: str | None = "Markdown",
+        reply_markup: dict | None = None,
+    ) -> int:
+        """
+        Send a message to a Telegram chat.
+        
+        Args:
+            chat_id: Telegram chat ID to send to
+            text: Message text (supports Markdown formatting)
+            reply_to_message_id: Optional message ID to reply to
+            parse_mode: Message parse mode ("Markdown", "HTML", or None)
+            reply_markup: Optional inline keyboard markup dict
+            
+        Returns:
+            The message ID of the sent message
+            
+        Raises:
+            telegram.error.TelegramError: If sending fails
+        """
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+        
+        keyboard = None
+        if reply_markup and "inline_keyboard" in reply_markup:
+            keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton(btn.get("text", ""), callback_data=btn.get("callback_data", ""))
+                 for btn in row]
+                for row in reply_markup["inline_keyboard"]
+            ])
+        
+        message = await self.bot.send_message(
+            chat_id=chat_id,
+            text=text,
+            reply_to_message_id=reply_to_message_id,
+            parse_mode=parse_mode,
+            reply_markup=keyboard,
+        )
+        
+        self.message_store.add_outgoing(
+            chat_id=chat_id,
+            message_id=message.message_id,
+            text=text,
+            reply_to_message_id=reply_to_message_id,
+        )
+        
+        logger.debug(f"Sent message {message.message_id} to chat {chat_id}")
+        return message.message_id
+    
+    async def get_bot_info(self) -> dict:
+        """Get information about the bot."""
+        me = await self.bot.get_me()
+        return {
+            "id": me.id,
+            "username": me.username,
+            "first_name": me.first_name,
+        }
+    
+    def get_active_chats(self) -> list[dict]:
+        """
+        Get list of active chats that have interacted with the bot.
+        
+        Returns:
+            List of chat info dicts containing chat_id, username, first_name, etc.
+        """
+        return list(self._active_chats.values())
