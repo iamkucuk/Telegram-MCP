@@ -33,7 +33,9 @@ from starlette.middleware import Middleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.routing import Mount, Route
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, FileResponse
+from starlette.staticfiles import StaticFiles
+import pathlib
 
 from telegram_mcp.server import mcp
 from telegram_mcp.client_manager import (
@@ -71,11 +73,16 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
 
 async def health_check(request):
-    """Health check endpoint for monitoring."""
-    return JSONResponse({
-        "status": "healthy",
-        "service": "telegram-mcp-server",
-    })
+    """Health check endpoint."""
+    return JSONResponse({"status": "ok"})
+
+
+async def landing_page(request):
+    """Serve the landing page."""
+    landing_path = pathlib.Path(__file__).parent.parent / "landing" / "index.html"
+    if landing_path.exists():
+        return FileResponse(landing_path, media_type="text/html")
+    return JSONResponse({"error": "Landing page not found"}, status_code=404)
 
 
 def main() -> None:
@@ -145,8 +152,9 @@ Environment Variables:
         
         starlette_app = Starlette(
             routes=[
+                Route("/", landing_page),
                 Route("/health", health_check),
-                Mount("/", app=mcp.streamable_http_app()),
+                Mount("/mcp", app=mcp.streamable_http_app()),
             ],
             lifespan=combined_lifespan,
             middleware=[
