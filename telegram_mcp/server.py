@@ -176,6 +176,8 @@ async def send_update(
     """
     Tell the user something. Use this to keep them informed.
     
+    ONE-WAY: Does NOT wait for response. Use ask_user if you need a reply.
+    
     Examples: "Starting task...", "Found 3 files", "✅ Done!"
     
     Args:
@@ -427,7 +429,8 @@ async def get_messages(
     """
     Get recent conversation history.
     
-    Use to recall what was discussed or check previous user responses.
+    HISTORY ONLY: Returns past messages, does NOT wait for new ones.
+    To get user input, use ask_user instead - it blocks until reply.
     
     Args:
         agent_id: Your chosen name. MUST be the same in every call.
