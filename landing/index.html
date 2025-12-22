@@ -232,17 +232,11 @@
 }`
             },
             claude: {
-                filename: '~/.claude/claude_desktop_config.json',
-                config: `{
-  "mcpServers": {
-    "telegram": {
-      "url": "https://telegram-mcp.furkankucuk.net/mcp",
-      "headers": {
-        "X-Chat-Id": "YOUR_CHAT_ID"
-      }
-    }
-  }
-}`
+                filename: 'Terminal',
+                config: `claude mcp add telegram \\
+  --transport http \\
+  --url https://telegram-mcp.furkankucuk.net/mcp \\
+  --header "X-Chat-Id: YOUR_CHAT_ID"`
             },
             cline: {
                 filename: 'Cline MCP Settings',
