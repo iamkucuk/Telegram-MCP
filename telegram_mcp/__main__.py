@@ -33,9 +33,8 @@ from starlette.middleware import Middleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.routing import Mount, Route
-from starlette.responses import JSONResponse, FileResponse
-from starlette.staticfiles import StaticFiles
-import pathlib
+from starlette.responses import JSONResponse, HTMLResponse
+from pathlib import Path
 
 from telegram_mcp.server import mcp
 from telegram_mcp.client_manager import (
@@ -73,16 +72,11 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
 
 async def health_check(request):
-    """Health check endpoint."""
-    return JSONResponse({"status": "ok"})
-
-
-async def landing_page(request):
-    """Serve the landing page."""
-    landing_path = pathlib.Path(__file__).parent.parent / "landing" / "index.html"
-    if landing_path.exists():
-        return FileResponse(landing_path, media_type="text/html")
-    return JSONResponse({"error": "Landing page not found"}, status_code=404)
+    """Health check endpoint for monitoring."""
+    return JSONResponse({
+        "status": "healthy",
+        "service": "telegram-mcp-server",
+    })
 
 
 def main() -> None:
@@ -149,6 +143,13 @@ Environment Variables:
             async with mcp.session_manager.run():
                 yield
             await shutdown_manager()
+        
+        async def landing_page(request):
+            """Serve the landing page."""
+            landing_path = Path(__file__).parent.parent / "landing" / "index.html"
+            if landing_path.exists():
+                return HTMLResponse(landing_path.read_text())
+            return HTMLResponse("<h1>Telegram MCP Server</h1><p>Landing page not found.</p>")
         
         starlette_app = Starlette(
             routes=[

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Telegram MCP Server - Connect AI Agents to Telegram</title>
-    <meta name="description" content="Enable your AI coding assistants to reach you on Telegram. Get confirmations, answer questions, and stay in the loop.">
+    <meta name="description" content="Enable your AI coding assistants to reach you on Telegram.">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script>
@@ -22,10 +22,10 @@
         .code-block { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); }
         .glow { box-shadow: 0 0 60px rgba(0, 136, 204, 0.3); }
         .feature-card:hover { transform: translateY(-4px); }
+        .config-tab.active { background: rgba(0, 136, 204, 0.2); border-color: #0088cc; color: white; }
     </style>
 </head>
 <body class="font-sans bg-slate-950 text-white antialiased">
-    <!-- Nav -->
     <nav class="fixed top-0 w-full z-50 bg-slate-950/80 backdrop-blur-lg border-b border-slate-800">
         <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
             <div class="flex items-center gap-3">
@@ -36,26 +36,23 @@
                 <a href="#features" class="text-slate-400 hover:text-white transition-colors">Features</a>
                 <a href="#how-it-works" class="text-slate-400 hover:text-white transition-colors">How it Works</a>
                 <a href="#setup" class="text-slate-400 hover:text-white transition-colors">Setup</a>
-                <a href="https://github.com/iamkucuk/telegram-mcp-server" target="_blank" class="bg-slate-800 hover:bg-slate-700 px-4 py-2 rounded-lg transition-colors">GitHub</a>
             </div>
         </div>
     </nav>
 
-    <!-- Hero -->
     <section class="pt-32 pb-20 px-6">
         <div class="max-w-6xl mx-auto text-center">
             <div class="inline-flex items-center gap-2 bg-telegram-blue/10 border border-telegram-blue/20 rounded-full px-4 py-2 mb-8">
                 <span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-telegram-blue opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-telegram-blue"></span></span>
-                <span class="text-telegram-light text-sm font-medium">Open Source MCP Server</span>
+                <span class="text-telegram-light text-sm font-medium">MCP Server for Telegram</span>
             </div>
             <h1 class="text-5xl md:text-7xl font-bold tracking-tight mb-6">Your AI Assistant,<br><span class="gradient-text">Now on Telegram</span></h1>
             <p class="text-xl text-slate-400 max-w-2xl mx-auto mb-10 leading-relaxed">Let your AI coding assistants reach you anywhere. Get confirmations, answer questions, and stay in sync — even when away from your IDE.</p>
             <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
                 <a href="#setup" class="w-full sm:w-auto bg-telegram-blue hover:bg-telegram-light text-white font-semibold px-8 py-4 rounded-xl transition-all">Get Started →</a>
-                <a href="https://t.me/mcp_connector_bot" target="_blank" class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-white font-semibold px-8 py-4 rounded-xl transition-all">📱 Try the Bot</a>
+                <a href="https://t.me/agent_comm_mcp_bot" target="_blank" class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-white font-semibold px-8 py-4 rounded-xl transition-all">📱 Try the Bot</a>
             </div>
             
-            <!-- Chat Demo -->
             <div class="mt-20 code-block rounded-2xl p-6 md:p-8 glow border border-slate-700/50 text-left">
                 <div class="flex items-center gap-2 mb-6">
                     <div class="w-3 h-3 rounded-full bg-red-500"></div>
@@ -88,7 +85,6 @@
         </div>
     </section>
 
-    <!-- Features -->
     <section id="features" class="py-20 px-6 bg-slate-900/50">
         <div class="max-w-6xl mx-auto">
             <div class="text-center mb-16">
@@ -136,7 +132,6 @@
         </div>
     </section>
 
-    <!-- How it Works -->
     <section id="how-it-works" class="py-20 px-6">
         <div class="max-w-6xl mx-auto">
             <div class="text-center mb-16">
@@ -147,49 +142,48 @@
                 <div class="text-center">
                     <div class="w-16 h-16 bg-telegram-blue/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-3xl">1️⃣</div>
                     <h3 class="text-xl font-semibold mb-3">Start the Bot</h3>
-                    <p class="text-slate-400">Message <a href="https://t.me/mcp_connector_bot" class="text-telegram-light hover:underline">@mcp_connector_bot</a> on Telegram and send /start to get your Chat ID.</p>
+                    <p class="text-slate-400">Message <a href="https://t.me/agent_comm_mcp_bot" class="text-telegram-light hover:underline">@agent_comm_mcp_bot</a> on Telegram and send /start to get your Chat ID.</p>
                 </div>
                 <div class="text-center">
                     <div class="w-16 h-16 bg-telegram-blue/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-3xl">2️⃣</div>
                     <h3 class="text-xl font-semibold mb-3">Configure Your IDE</h3>
-                    <p class="text-slate-400">Add the MCP server to your AI assistant (Cursor, Windsurf, Claude Code, etc.) with your Chat ID.</p>
+                    <p class="text-slate-400">Add the MCP server to your AI assistant with your Chat ID.</p>
                 </div>
                 <div class="text-center">
                     <div class="w-16 h-16 bg-telegram-blue/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-3xl">3️⃣</div>
                     <h3 class="text-xl font-semibold mb-3">Stay Connected</h3>
-                    <p class="text-slate-400">Your AI assistant can now reach you on Telegram for confirmations, questions, and updates!</p>
+                    <p class="text-slate-400">Your AI assistant can now reach you on Telegram!</p>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- Setup -->
     <section id="setup" class="py-20 px-6 bg-slate-900/50">
         <div class="max-w-4xl mx-auto">
             <div class="text-center mb-16">
                 <h2 class="text-3xl md:text-5xl font-bold mb-4">Quick Setup</h2>
-                <p class="text-slate-400 text-lg">Add this to your MCP client configuration:</p>
+                <p class="text-slate-400 text-lg">Select your AI assistant to see the configuration:</p>
             </div>
+            
+            <div class="flex flex-wrap justify-center gap-3 mb-8">
+                <button onclick="showConfig('cursor')" class="config-tab active px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all" data-tab="cursor">🔮 Cursor</button>
+                <button onclick="showConfig('windsurf')" class="config-tab px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all" data-tab="windsurf">🏄 Windsurf</button>
+                <button onclick="showConfig('claude')" class="config-tab px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all" data-tab="claude">🤖 Claude Code</button>
+                <button onclick="showConfig('cline')" class="config-tab px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all" data-tab="cline">📝 Cline</button>
+            </div>
+
             <div class="code-block rounded-2xl p-6 border border-slate-700/50 overflow-x-auto">
                 <div class="flex items-center justify-between mb-4">
-                    <span class="text-slate-400 text-sm">mcp_settings.json</span>
-                    <button onclick="navigator.clipboard.writeText(document.getElementById('config-code').textContent)" class="text-slate-400 hover:text-white text-sm px-3 py-1 bg-slate-700/50 rounded-lg transition-colors">Copy</button>
+                    <span id="config-filename" class="text-slate-400 text-sm">~/.cursor/mcp.json</span>
+                    <button onclick="copyConfig()" class="text-slate-400 hover:text-white text-sm px-3 py-1 bg-slate-700/50 rounded-lg transition-colors">Copy</button>
                 </div>
-                <pre id="config-code" class="text-sm text-slate-300 overflow-x-auto"><code>{
-  "mcpServers": {
-    "telegram": {
-      "serverUrl": "https://telegram-mcp.furkankucuk.net/mcp",
-      "headers": {
-        "X-Chat-Id": "YOUR_CHAT_ID"
-      }
-    }
-  }
-}</code></pre>
+                <pre id="config-code" class="text-sm text-slate-300 overflow-x-auto"></pre>
             </div>
+            
             <div class="mt-8 p-6 bg-slate-800/50 rounded-2xl border border-slate-700/50">
                 <h3 class="font-semibold text-lg mb-3">📍 Get Your Chat ID</h3>
                 <ol class="text-slate-400 space-y-2">
-                    <li>1. Open Telegram and search for <a href="https://t.me/mcp_connector_bot" class="text-telegram-light hover:underline">@mcp_connector_bot</a></li>
+                    <li>1. Open Telegram and search for <a href="https://t.me/agent_comm_mcp_bot" class="text-telegram-light hover:underline">@agent_comm_mcp_bot</a></li>
                     <li>2. Send <code class="bg-slate-700 px-2 py-1 rounded text-sm">/start</code> to the bot</li>
                     <li>3. Copy your Chat ID from the response</li>
                     <li>4. Replace <code class="bg-slate-700 px-2 py-1 rounded text-sm">YOUR_CHAT_ID</code> in the config above</li>
@@ -198,33 +192,85 @@
         </div>
     </section>
 
-    <!-- Supported Clients -->
-    <section class="py-20 px-6">
-        <div class="max-w-6xl mx-auto text-center">
-            <h2 class="text-2xl font-bold mb-8 text-slate-400">Works with your favorite AI coding assistants</h2>
-            <div class="flex flex-wrap items-center justify-center gap-8 text-slate-500">
-                <div class="flex items-center gap-2"><span class="text-2xl">🔮</span> Cursor</div>
-                <div class="flex items-center gap-2"><span class="text-2xl">🏄</span> Windsurf</div>
-                <div class="flex items-center gap-2"><span class="text-2xl">🤖</span> Claude Code</div>
-                <div class="flex items-center gap-2"><span class="text-2xl">📝</span> Cline</div>
-                <div class="flex items-center gap-2"><span class="text-2xl">🧠</span> Any MCP Client</div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Footer -->
     <footer class="py-12 px-6 border-t border-slate-800">
-        <div class="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="max-w-6xl mx-auto flex flex-col items-center gap-4">
             <div class="flex items-center gap-3">
                 <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-telegram-blue to-telegram-light flex items-center justify-center text-sm">📱</div>
                 <span class="font-semibold">Telegram MCP Server</span>
             </div>
-            <div class="flex items-center gap-6 text-slate-400">
-                <a href="https://github.com/iamkucuk/telegram-mcp-server" target="_blank" class="hover:text-white transition-colors">GitHub</a>
-                <a href="https://t.me/mcp_connector_bot" target="_blank" class="hover:text-white transition-colors">Telegram Bot</a>
-            </div>
-            <p class="text-slate-500 text-sm">Open Source • MIT License</p>
+            <a href="https://t.me/agent_comm_mcp_bot" target="_blank" class="text-slate-400 hover:text-white transition-colors">@agent_comm_mcp_bot</a>
+            <p class="text-slate-500 text-sm">Made with ❤️ by Furkan</p>
         </div>
     </footer>
+
+    <script>
+        const configs = {
+            cursor: {
+                filename: '~/.cursor/mcp.json',
+                config: `{
+  "mcpServers": {
+    "telegram": {
+      "url": "https://telegram-mcp.furkankucuk.net/mcp",
+      "headers": {
+        "X-Chat-Id": "YOUR_CHAT_ID"
+      }
+    }
+  }
+}`
+            },
+            windsurf: {
+                filename: '~/.codeium/windsurf/mcp_config.json',
+                config: `{
+  "mcpServers": {
+    "telegram": {
+      "serverUrl": "https://telegram-mcp.furkankucuk.net/mcp",
+      "headers": {
+        "X-Chat-Id": "YOUR_CHAT_ID"
+      }
+    }
+  }
+}`
+            },
+            claude: {
+                filename: '~/.claude/claude_desktop_config.json',
+                config: `{
+  "mcpServers": {
+    "telegram": {
+      "url": "https://telegram-mcp.furkankucuk.net/mcp",
+      "headers": {
+        "X-Chat-Id": "YOUR_CHAT_ID"
+      }
+    }
+  }
+}`
+            },
+            cline: {
+                filename: 'Cline MCP Settings',
+                config: `{
+  "mcpServers": {
+    "telegram": {
+      "url": "https://telegram-mcp.furkankucuk.net/mcp",
+      "headers": {
+        "X-Chat-Id": "YOUR_CHAT_ID"
+      }
+    }
+  }
+}`
+            }
+        };
+
+        function showConfig(client) {
+            document.querySelectorAll('.config-tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelector(`[data-tab="${client}"]`).classList.add('active');
+            document.getElementById('config-filename').textContent = configs[client].filename;
+            document.getElementById('config-code').textContent = configs[client].config;
+        }
+
+        function copyConfig() {
+            navigator.clipboard.writeText(document.getElementById('config-code').textContent);
+        }
+
+        showConfig('cursor');
+    </script>
 </body>
 </html>

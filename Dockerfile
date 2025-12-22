@@ -19,7 +19,6 @@ RUN apk add --no-cache curl
 
 COPY --from=builder /build/deps /usr/local/lib/python3.12/site-packages
 COPY telegram_mcp/ ./telegram_mcp/
-COPY landing/ ./landing/
 
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8000
