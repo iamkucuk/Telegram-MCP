@@ -42,6 +42,7 @@ from telegram_mcp.client_manager import (
     set_current_context, clear_current_context,
     set_global_headers, clear_global_headers,
 )
+from telegram_mcp.analytics import get_analytics
 
 
 class AuthMiddleware(BaseHTTPMiddleware):
@@ -61,6 +62,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 set_current_context(context, chat_id_int, agent_id)
                 # Also set global headers for stateless mode (anyio task boundary workaround)
                 set_global_headers(chat_id_int, agent_id)
+                # Track analytics
+                if chat_id_int and request.url.path.startswith("/mcp"):
+                    get_analytics().track_request(chat_id_int)
             except Exception as e:
                 logging.getLogger(__name__).error(f"Auth middleware error: {e}")
         
@@ -77,6 +81,11 @@ async def health_check(request):
         "status": "healthy",
         "service": "telegram-mcp-server",
     })
+
+
+async def stats_endpoint(request):
+    """Analytics stats endpoint."""
+    return JSONResponse(get_analytics().get_stats())
 
 
 def main() -> None:
@@ -157,6 +166,7 @@ Environment Variables:
             routes=[
                 Route("/", landing_page),
                 Route("/health", health_check),
+                Route("/stats", stats_endpoint),
                 Route("/mcp", mcp_app, methods=["GET", "POST", "DELETE"]),
                 Route("/mcp/{path:path}", mcp_app, methods=["GET", "POST", "DELETE"]),
             ],

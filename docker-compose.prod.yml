@@ -16,6 +16,9 @@ services:
     restart: unless-stopped
     environment:
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - ANALYTICS_PATH=/app/data/analytics.json
+    volumes:
+      - telegram-mcp-data:/app/data
     networks:
       - proxy-net
     healthcheck:
@@ -29,6 +32,9 @@ services:
       options:
         max-size: "5m"
         max-file: "2"
+
+volumes:
+  telegram-mcp-data:
 
 networks:
   proxy-net:
