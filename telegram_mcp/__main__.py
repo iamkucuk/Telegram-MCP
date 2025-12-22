@@ -151,11 +151,14 @@ Environment Variables:
                 return HTMLResponse(landing_path.read_text())
             return HTMLResponse("<h1>Telegram MCP Server</h1><p>Landing page not found.</p>")
         
+        mcp_app = mcp.streamable_http_app()
+        
         starlette_app = Starlette(
             routes=[
                 Route("/", landing_page),
                 Route("/health", health_check),
-                Mount("/mcp", app=mcp.streamable_http_app()),
+                Route("/mcp", mcp_app, methods=["GET", "POST", "DELETE"]),
+                Route("/mcp/{path:path}", mcp_app, methods=["GET", "POST", "DELETE"]),
             ],
             lifespan=combined_lifespan,
             middleware=[
