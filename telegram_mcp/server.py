@@ -123,8 +123,10 @@ def _embed_agent_in_buttons(buttons: list[list[dict]], agent_id: str) -> list[li
 
 
 def _format_message(message: str, agent_id: str) -> str:
-    """Format message with agent prefix."""
-    return f"[{agent_id}]\n{message}"
+    """Format message with agent prefix using Markdown-safe characters."""
+    if agent_id == "default":
+        return message
+    return f"• {agent_id}\n\n{message}"
 
 
 mcp = FastMCP(
@@ -141,22 +143,6 @@ mcp = FastMCP(
     The user expects interaction through Telegram, not IDE chat.
     
     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    AGENT NAMING (agent_id):
-    
-    Format: project:task
-    
-    Project = folder name, package name, or repo name
-    Task = what you're working on this session
-    
-    Examples:
-    • "telegram-mcp:header-fix" - fixing headers in telegram-mcp project
-    • "myapp:auth-refactor" - refactoring auth in myapp
-    • "api-service:bug-123" - fixing bug 123 in api-service
-    
-    Bad:
-    • "assistant" - no project, no task
-    • "helper" - meaningless
-    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     """,
     stateless_http=True,
     transport_security={
@@ -170,7 +156,7 @@ async def send_update(
     message: str,
     agent_id: str | None = None,
     chat_id: int | None = None,
-    parse_mode: str = "Markdown",
+    parse_mode: str = "None",
     buttons: list[list[dict]] | None = None,
 ) -> dict:
     """
@@ -182,7 +168,7 @@ async def send_update(
     
     Args:
         message: What to tell the user. Supports **bold** and _italic_.
-        agent_id: Your chosen name. MUST be the same in every call.
+        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
     
     Returns: {success, message_id, chat_id}
     """
@@ -216,7 +202,7 @@ async def ask_user(
     agent_id: str | None = None,
     chat_id: int | None = None,
     timeout_seconds: float = 0,
-    parse_mode: str = "Markdown",
+    parse_mode: str = "None",
     buttons: list[list[dict]] | None = None,
 ) -> dict:
     """
@@ -227,7 +213,7 @@ async def ask_user(
     
     Args:
         message: Your question. Be clear about what you need.
-        agent_id: Your chosen name. MUST be the same in every call.
+        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
         timeout_seconds: 0 = wait forever (default). Set >0 to timeout.
     
     Returns: {success, reply, timed_out}
@@ -289,7 +275,7 @@ async def ask_yes_no(
     
     Args:
         question: What you're asking yes/no about.
-        agent_id: Your chosen name. MUST be the same in every call.
+        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
     
     Returns: {success, answer: "yes"|"no", is_yes: bool}
     """
@@ -310,7 +296,7 @@ async def ask_yes_no(
     message_id = await ctx.client.send_message(
         chat_id=resolved_chat_id,
         text=formatted_question,
-        parse_mode="Markdown",
+        parse_mode=None,
         reply_markup={"inline_keyboard": embedded_buttons},
     )
     
@@ -339,7 +325,7 @@ async def ask_choice(
     Args:
         question: What they're choosing.
         choices: List of options, e.g., ["Option A", "Option B", "Option C"]
-        agent_id: Your chosen name. MUST be the same in every call.
+        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
     
     Returns: {success, choice: str, index: int}
     """
@@ -356,7 +342,7 @@ async def ask_choice(
     message_id = await ctx.client.send_message(
         chat_id=resolved_chat_id,
         text=formatted_question,
-        parse_mode="Markdown",
+        parse_mode=None,
         reply_markup={"inline_keyboard": embedded_buttons},
     )
     
@@ -385,7 +371,7 @@ async def confirm_action(
     
     Args:
         action_description: What will happen if they confirm.
-        agent_id: Your chosen name. MUST be the same in every call.
+        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
     
     Returns: {success, confirmed: bool}
     """
@@ -401,13 +387,13 @@ async def confirm_action(
     ]]
     embedded_buttons = _embed_agent_in_buttons(buttons, resolved_agent_id)
     
-    confirmation_text = f"⚠️ *Confirmation Required*\n\n{action_description}"
+    confirmation_text = f"⚠️ Confirmation Required\n\n{action_description}"
     formatted_message = _format_message(confirmation_text, resolved_agent_id)
     
     message_id = await ctx.client.send_message(
         chat_id=resolved_chat_id,
         text=formatted_message,
-        parse_mode="Markdown",
+        parse_mode=None,
         reply_markup={"inline_keyboard": embedded_buttons},
     )
     
@@ -433,7 +419,7 @@ async def get_messages(
     To get user input, use ask_user instead - it blocks until reply.
     
     Args:
-        agent_id: Your chosen name. MUST be the same in every call.
+        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
         limit: How many messages (default 10, max 100).
     
     Returns: {success, messages: list, count: int}
@@ -457,7 +443,7 @@ async def get_bot_info(agent_id: str | None = None) -> dict:
     Get bot info. Use to verify connection is working.
     
     Args:
-        agent_id: Your chosen name. MUST be the same in every call.
+        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
     
     Returns: {success, bot_id, bot_username, bot_name}
     """
@@ -480,7 +466,7 @@ async def get_active_chats(agent_id: str | None = None) -> dict:
     Use if you need to find the user's chat_id.
     
     Args:
-        agent_id: Your chosen name. MUST be the same in every call.
+        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
     
     Returns: {success, chat_ids: list, count: int}
     """
@@ -500,7 +486,7 @@ async def send_photo(
     agent_id: str | None = None,
     caption: str = "",
     chat_id: int | None = None,
-    parse_mode: str = "Markdown",
+    parse_mode: str = "None",
 ) -> dict:
     """
     Send a photo to the user.
@@ -509,7 +495,7 @@ async def send_photo(
     
     Args:
         photo_url: Public URL of the image.
-        agent_id: Your chosen name. MUST be the same in every call.
+        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
         caption: Optional text below the photo.
     
     Returns: {success, message_id, chat_id}
@@ -518,7 +504,7 @@ async def send_photo(
     resolved_chat_id = _get_chat_id(chat_id, ctx)
     resolved_agent_id = _get_agent_id(agent_id, ctx)
     
-    formatted_caption = _format_message(caption, resolved_agent_id) if caption else f"[{resolved_agent_id}]"
+    formatted_caption = _format_message(caption, resolved_agent_id) if caption else ""
     
     message = await ctx.client.bot.send_photo(
         chat_id=resolved_chat_id,
