@@ -168,7 +168,7 @@ async def send_update(
     
     Args:
         message: What to tell the user. Supports **bold** and _italic_.
-        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
+        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
     
     Returns: {success, message_id, chat_id}
     """
@@ -213,7 +213,7 @@ async def ask_user(
     
     Args:
         message: Your question. Be clear about what you need.
-        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
+        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
         timeout_seconds: 0 = wait forever (default). Set >0 to timeout.
     
     Returns: {success, reply, timed_out}
@@ -275,7 +275,7 @@ async def ask_yes_no(
     
     Args:
         question: What you're asking yes/no about.
-        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
+        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
     
     Returns: {success, answer: "yes"|"no", is_yes: bool}
     """
@@ -325,7 +325,7 @@ async def ask_choice(
     Args:
         question: What they're choosing.
         choices: List of options, e.g., ["Option A", "Option B", "Option C"]
-        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
+        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
     
     Returns: {success, choice: str, index: int}
     """
@@ -371,7 +371,7 @@ async def confirm_action(
     
     Args:
         action_description: What will happen if they confirm.
-        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
+        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
     
     Returns: {success, confirmed: bool}
     """
@@ -419,7 +419,7 @@ async def get_messages(
     To get user input, use ask_user instead - it blocks until reply.
     
     Args:
-        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
+        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
         limit: How many messages (default 10, max 100).
     
     Returns: {success, messages: list, count: int}
@@ -443,7 +443,7 @@ async def get_bot_info(agent_id: str | None = None) -> dict:
     Get bot info. Use to verify connection is working.
     
     Args:
-        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
+        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
     
     Returns: {success, bot_id, bot_username, bot_name}
     """
@@ -466,7 +466,7 @@ async def get_active_chats(agent_id: str | None = None) -> dict:
     Use if you need to find the user's chat_id.
     
     Args:
-        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
+        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
     
     Returns: {success, chat_ids: list, count: int}
     """
@@ -495,7 +495,7 @@ async def send_photo(
     
     Args:
         photo_url: Public URL of the image.
-        agent_id: Optional identifier shown as prefix. Omit for cleaner messages.
+        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
         caption: Optional text below the photo.
     
     Returns: {success, message_id, chat_id}
