@@ -189,6 +189,13 @@ python -m telegram_mcp --port 8000
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for design details.
 
+## Feedback & Feature Requests
+
+Found a bug? Have an idea? Visit the [feedback repo](https://github.com/iamkucuk/telegram-mcp-server-feedback):
+- [Report a bug](https://github.com/iamkucuk/telegram-mcp-server-feedback/issues/new?template=bug_report.md)
+- [Request a feature](https://github.com/iamkucuk/telegram-mcp-server-feedback/issues/new?template=feature_request.md)
+- [Join discussions](https://github.com/iamkucuk/telegram-mcp-server-feedback/discussions)
+
 ## License
 
 MIT
