@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" class="scroll-smooth">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -18,18 +19,40 @@
         }
     </script>
     <style>
-        .gradient-text { background: linear-gradient(135deg, #0088cc 0%, #54a9eb 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-        .code-block { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); }
-        .glow { box-shadow: 0 0 60px rgba(0, 136, 204, 0.3); }
-        .feature-card:hover { transform: translateY(-4px); }
-        .config-tab.active { background: rgba(0, 136, 204, 0.2); border-color: #0088cc; color: white; }
+        .gradient-text {
+            background: linear-gradient(135deg, #0088cc 0%, #54a9eb 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .code-block {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+        }
+
+        .glow {
+            box-shadow: 0 0 60px rgba(0, 136, 204, 0.3);
+        }
+
+        .feature-card:hover {
+            transform: translateY(-4px);
+        }
+
+        .config-tab.active {
+            background: rgba(0, 136, 204, 0.2);
+            border-color: #0088cc;
+            color: white;
+        }
     </style>
 </head>
+
 <body class="font-sans bg-slate-950 text-white antialiased">
     <nav class="fixed top-0 w-full z-50 bg-slate-950/80 backdrop-blur-lg border-b border-slate-800">
         <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-telegram-blue to-telegram-light flex items-center justify-center text-xl">📱</div>
+                <div
+                    class="w-10 h-10 rounded-xl bg-gradient-to-br from-telegram-blue to-telegram-light flex items-center justify-center text-xl">
+                    📱</div>
                 <span class="font-bold text-xl">Telegram MCP</span>
             </div>
             <div class="hidden md:flex items-center gap-8">
@@ -44,17 +67,27 @@
 
     <section class="pt-32 pb-20 px-6">
         <div class="max-w-6xl mx-auto text-center">
-            <div class="inline-flex items-center gap-2 bg-telegram-blue/10 border border-telegram-blue/20 rounded-full px-4 py-2 mb-8">
-                <span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-telegram-blue opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-telegram-blue"></span></span>
+            <div
+                class="inline-flex items-center gap-2 bg-telegram-blue/10 border border-telegram-blue/20 rounded-full px-4 py-2 mb-8">
+                <span class="relative flex h-2 w-2"><span
+                        class="animate-ping absolute inline-flex h-full w-full rounded-full bg-telegram-blue opacity-75"></span><span
+                        class="relative inline-flex rounded-full h-2 w-2 bg-telegram-blue"></span></span>
                 <span class="text-telegram-light text-sm font-medium">MCP Server for Telegram</span>
             </div>
-            <h1 class="text-5xl md:text-7xl font-bold tracking-tight mb-6">Your AI Assistant,<br><span class="gradient-text">Now on Telegram</span></h1>
-            <p class="text-xl text-slate-400 max-w-2xl mx-auto mb-10 leading-relaxed">Let your AI coding assistants reach you anywhere. Get confirmations, answer questions, and stay in sync — even when away from your IDE.</p>
+            <h1 class="text-5xl md:text-7xl font-bold tracking-tight mb-6">Your AI Assistant,<br><span
+                    class="gradient-text">Now on Telegram</span></h1>
+            <p class="text-xl text-slate-400 max-w-2xl mx-auto mb-10 leading-relaxed">Let your AI coding assistants
+                reach you anywhere. Get confirmations, answer questions, and stay in sync — even when away from your
+                IDE.</p>
             <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
-                <a href="#setup" class="w-full sm:w-auto bg-telegram-blue hover:bg-telegram-light text-white font-semibold px-8 py-4 rounded-xl transition-all">Get Started →</a>
-                <a href="https://t.me/agent_comm_mcp_bot" target="_blank" class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-white font-semibold px-8 py-4 rounded-xl transition-all">📱 Try the Bot</a>
+                <a href="#setup"
+                    class="w-full sm:w-auto bg-telegram-blue hover:bg-telegram-light text-white font-semibold px-8 py-4 rounded-xl transition-all">Get
+                    Started →</a>
+                <a href="https://t.me/agent_comm_mcp_bot" target="_blank"
+                    class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-white font-semibold px-8 py-4 rounded-xl transition-all">📱
+                    Try the Bot</a>
             </div>
-            
+
             <div class="mt-20 code-block rounded-2xl p-6 md:p-8 glow border border-slate-700/50 text-left">
                 <div class="flex items-center gap-2 mb-6">
                     <div class="w-3 h-3 rounded-full bg-red-500"></div>
@@ -64,22 +97,33 @@
                 </div>
                 <div class="space-y-4 font-mono text-sm">
                     <div class="flex gap-3">
-                        <div class="w-8 h-8 rounded-full bg-telegram-blue flex items-center justify-center flex-shrink-0 text-xs">🤖</div>
+                        <div
+                            class="w-8 h-8 rounded-full bg-telegram-blue flex items-center justify-center flex-shrink-0 text-xs">
+                            🤖</div>
                         <div class="bg-slate-800/80 rounded-2xl rounded-tl-md px-4 py-3 max-w-md">
-                            <p class="text-slate-300"><span class="text-telegram-light">[myapp:auth-refactor]</span><br>⚠️ <strong>Confirmation Required</strong><br><br>Delete 3 deprecated auth files?</p>
+                            <p class="text-slate-300"><span
+                                    class="text-telegram-light">[myapp:auth-refactor]</span><br>⚠️ <strong>Confirmation
+                                    Required</strong><br><br>Delete 3 deprecated auth files?</p>
                             <div class="flex gap-2 mt-3">
-                                <span class="bg-green-600/20 text-green-400 px-3 py-1 rounded-lg text-xs">✅ Confirm</span>
+                                <span class="bg-green-600/20 text-green-400 px-3 py-1 rounded-lg text-xs">✅
+                                    Confirm</span>
                                 <span class="bg-red-600/20 text-red-400 px-3 py-1 rounded-lg text-xs">❌ Cancel</span>
                             </div>
                         </div>
                     </div>
                     <div class="flex gap-3 justify-end">
-                        <div class="bg-telegram-blue rounded-2xl rounded-tr-md px-4 py-3"><p class="text-white">✅ Confirm</p></div>
+                        <div class="bg-telegram-blue rounded-2xl rounded-tr-md px-4 py-3">
+                            <p class="text-white">✅ Confirm</p>
+                        </div>
                     </div>
                     <div class="flex gap-3">
-                        <div class="w-8 h-8 rounded-full bg-telegram-blue flex items-center justify-center flex-shrink-0 text-xs">🤖</div>
+                        <div
+                            class="w-8 h-8 rounded-full bg-telegram-blue flex items-center justify-center flex-shrink-0 text-xs">
+                            🤖</div>
                         <div class="bg-slate-800/80 rounded-2xl rounded-tl-md px-4 py-3 max-w-md">
-                            <p class="text-slate-300"><span class="text-telegram-light">[myapp:auth-refactor]</span><br>✅ Done! Deleted 3 files and updated imports.</p>
+                            <p class="text-slate-300"><span
+                                    class="text-telegram-light">[myapp:auth-refactor]</span><br>✅ Done! Deleted 3 files
+                                and updated imports.</p>
                         </div>
                     </div>
                 </div>
@@ -90,45 +134,65 @@
     <section id="features" class="py-20 px-6 bg-slate-900/50">
         <div class="max-w-6xl mx-auto">
             <div class="text-center mb-16">
-                <h2 class="text-3xl md:text-5xl font-bold mb-4">Powerful Tools for AI Agents</h2>
-                <p class="text-slate-400 text-lg max-w-2xl mx-auto">Everything your AI assistant needs to communicate through Telegram.</p>
+                <h2 class="text-3xl md:text-5xl font-bold mb-4">The Unified <code>interact</code> Tool</h2>
+                <p class="text-slate-400 text-lg max-w-2xl mx-auto">One tool to rule them all. Simple, reflexive, and
+                    powerful communication for AI agents.</p>
             </div>
             <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <div class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
-                    <div class="w-12 h-12 bg-blue-500/10 rounded-xl flex items-center justify-center mb-4 text-2xl">💬</div>
-                    <h3 class="text-xl font-semibold mb-2">send_update</h3>
-                    <p class="text-slate-400">Send status updates and notifications to keep users informed.</p>
-                    <span class="inline-block mt-4 text-xs bg-slate-700 text-slate-300 px-2 py-1 rounded">One-way</span>
+                <div
+                    class="feature-card bg-slate-800/50 border border-telegram-blue/30 rounded-2xl p-6 transition-all duration-300 ring-1 ring-telegram-blue/20">
+                    <div class="w-12 h-12 bg-blue-500/10 rounded-xl flex items-center justify-center mb-4 text-2xl">📢
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">Status Updates</h3>
+                    <p class="text-slate-400">Send one-way notifications to keep the user informed of progress.</p>
+                    <div class="mt-4 bg-slate-950/50 p-2 rounded text-xs font-mono text-telegram-light">
+                        interact("Indexing files...")</div>
                 </div>
-                <div class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
-                    <div class="w-12 h-12 bg-purple-500/10 rounded-xl flex items-center justify-center mb-4 text-2xl">❓</div>
-                    <h3 class="text-xl font-semibold mb-2">ask_user</h3>
-                    <p class="text-slate-400">Ask questions and wait for free-form text replies.</p>
-                    <span class="inline-block mt-4 text-xs bg-purple-500/20 text-purple-300 px-2 py-1 rounded">Blocking</span>
+                <div
+                    class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
+                    <div class="w-12 h-12 bg-purple-500/10 rounded-xl flex items-center justify-center mb-4 text-2xl">❓
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">User Input</h3>
+                    <p class="text-slate-400">Ask questions and wait for free-form replies before continuing.</p>
+                    <div class="mt-4 bg-slate-950/50 p-2 rounded text-xs font-mono text-telegram-light">interact("API
+                        key?", wait_for_reply=True)</div>
                 </div>
-                <div class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
-                    <div class="w-12 h-12 bg-green-500/10 rounded-xl flex items-center justify-center mb-4 text-2xl">✅</div>
-                    <h3 class="text-xl font-semibold mb-2">ask_yes_no</h3>
-                    <p class="text-slate-400">Quick yes/no questions with inline buttons.</p>
-                    <span class="inline-block mt-4 text-xs bg-purple-500/20 text-purple-300 px-2 py-1 rounded">Blocking</span>
+                <div
+                    class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
+                    <div class="w-12 h-12 bg-green-500/10 rounded-xl flex items-center justify-center mb-4 text-2xl">🔘
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">Smart Choices</h3>
+                    <p class="text-slate-400">Present options as inline buttons for lightning-fast selection.</p>
+                    <div class="mt-4 bg-slate-950/50 p-2 rounded text-xs font-mono text-telegram-light">
+                        interact("Deploy?", choices=["Yes", "No"])</div>
                 </div>
-                <div class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
-                    <div class="w-12 h-12 bg-orange-500/10 rounded-xl flex items-center justify-center mb-4 text-2xl">📋</div>
-                    <h3 class="text-xl font-semibold mb-2">ask_choice</h3>
-                    <p class="text-slate-400">Present multiple options as buttons for selection.</p>
-                    <span class="inline-block mt-4 text-xs bg-purple-500/20 text-purple-300 px-2 py-1 rounded">Blocking</span>
+                <div
+                    class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
+                    <div class="w-12 h-12 bg-red-500/10 rounded-xl flex items-center justify-center mb-4 text-2xl">⚠️
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">Confirmations</h3>
+                    <p class="text-slate-400">Add an extra layer of safety for destructive operations.</p>
+                    <div class="mt-4 bg-slate-950/50 p-2 rounded text-xs font-mono text-telegram-light">
+                        interact("Delete?", choices=["Confirm", "Cancel"])</div>
                 </div>
-                <div class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
-                    <div class="w-12 h-12 bg-red-500/10 rounded-xl flex items-center justify-center mb-4 text-2xl">⚠️</div>
-                    <h3 class="text-xl font-semibold mb-2">confirm_action</h3>
-                    <p class="text-slate-400">Require confirmation before destructive actions.</p>
-                    <span class="inline-block mt-4 text-xs bg-purple-500/20 text-purple-300 px-2 py-1 rounded">Blocking</span>
+                <div
+                    class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
+                    <div class="w-12 h-12 bg-cyan-500/10 rounded-xl flex items-center justify-center mb-4 text-2xl">⚡
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">Blocking Flow</h3>
+                    <p class="text-slate-400">The agent halts execution until it receives your reply or choice.</p>
+                    <span class="inline-block mt-4 text-xs bg-purple-500/20 text-purple-300 px-2 py-1 rounded">Wait For
+                        Reply: True</span>
                 </div>
-                <div class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
-                    <div class="w-12 h-12 bg-cyan-500/10 rounded-xl flex items-center justify-center mb-4 text-2xl">🖼️</div>
-                    <h3 class="text-xl font-semibold mb-2">send_photo</h3>
-                    <p class="text-slate-400">Send screenshots, diagrams, or generated images.</p>
-                    <span class="inline-block mt-4 text-xs bg-slate-700 text-slate-300 px-2 py-1 rounded">One-way</span>
+                <div
+                    class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
+                    <div class="w-12 h-12 bg-orange-500/10 rounded-xl flex items-center justify-center mb-4 text-2xl">🤖
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">Agent Context</h3>
+                    <p class="text-slate-400">Multiple sub-agents can chat with you in parallel without mixing replies.
+                    </p>
+                    <span class="inline-block mt-4 text-xs bg-slate-700 text-slate-300 px-2 py-1 rounded">Routing:
+                        Agent-ID</span>
                 </div>
             </div>
         </div>
@@ -142,17 +206,25 @@
             </div>
             <div class="grid md:grid-cols-3 gap-8">
                 <div class="text-center">
-                    <div class="w-16 h-16 bg-telegram-blue/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-3xl">1️⃣</div>
+                    <div
+                        class="w-16 h-16 bg-telegram-blue/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-3xl">
+                        1️⃣</div>
                     <h3 class="text-xl font-semibold mb-3">Start the Bot</h3>
-                    <p class="text-slate-400">Message <a href="https://t.me/agent_comm_mcp_bot" class="text-telegram-light hover:underline">@agent_comm_mcp_bot</a> on Telegram and send /start to get your Chat ID.</p>
+                    <p class="text-slate-400">Message <a href="https://t.me/agent_comm_mcp_bot"
+                            class="text-telegram-light hover:underline">@agent_comm_mcp_bot</a> on Telegram and send
+                        /start to get your Chat ID.</p>
                 </div>
                 <div class="text-center">
-                    <div class="w-16 h-16 bg-telegram-blue/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-3xl">2️⃣</div>
+                    <div
+                        class="w-16 h-16 bg-telegram-blue/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-3xl">
+                        2️⃣</div>
                     <h3 class="text-xl font-semibold mb-3">Configure Your IDE</h3>
                     <p class="text-slate-400">Add the MCP server to your AI assistant with your Chat ID.</p>
                 </div>
                 <div class="text-center">
-                    <div class="w-16 h-16 bg-telegram-blue/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-3xl">3️⃣</div>
+                    <div
+                        class="w-16 h-16 bg-telegram-blue/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-3xl">
+                        3️⃣</div>
                     <h3 class="text-xl font-semibold mb-3">Stay Connected</h3>
                     <p class="text-slate-400">Your AI assistant can now reach you on Telegram!</p>
                 </div>
@@ -166,29 +238,40 @@
                 <h2 class="text-3xl md:text-5xl font-bold mb-4">Quick Setup</h2>
                 <p class="text-slate-400 text-lg">Select your AI assistant to see the configuration:</p>
             </div>
-            
+
             <div class="flex flex-wrap justify-center gap-3 mb-8">
-                <button onclick="showConfig('cursor')" class="config-tab active px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all" data-tab="cursor">🔮 Cursor</button>
-                <button onclick="showConfig('windsurf')" class="config-tab px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all" data-tab="windsurf">🏄 Windsurf</button>
-                <button onclick="showConfig('claude')" class="config-tab px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all" data-tab="claude">🤖 Claude Code</button>
-                <button onclick="showConfig('cline')" class="config-tab px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all" data-tab="cline">📝 Cline</button>
+                <button onclick="showConfig('cursor')"
+                    class="config-tab active px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all"
+                    data-tab="cursor">🔮 Cursor</button>
+                <button onclick="showConfig('windsurf')"
+                    class="config-tab px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all"
+                    data-tab="windsurf">🏄 Windsurf</button>
+                <button onclick="showConfig('claude')"
+                    class="config-tab px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all"
+                    data-tab="claude">🤖 Claude Code</button>
+                <button onclick="showConfig('cline')"
+                    class="config-tab px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all"
+                    data-tab="cline">📝 Cline</button>
             </div>
 
             <div class="code-block rounded-2xl p-6 border border-slate-700/50 overflow-x-auto">
                 <div class="flex items-center justify-between mb-4">
                     <span id="config-filename" class="text-slate-400 text-sm">~/.cursor/mcp.json</span>
-                    <button onclick="copyConfig()" class="text-slate-400 hover:text-white text-sm px-3 py-1 bg-slate-700/50 rounded-lg transition-colors">Copy</button>
+                    <button onclick="copyConfig()"
+                        class="text-slate-400 hover:text-white text-sm px-3 py-1 bg-slate-700/50 rounded-lg transition-colors">Copy</button>
                 </div>
                 <pre id="config-code" class="text-sm text-slate-300 overflow-x-auto"></pre>
             </div>
-            
+
             <div class="mt-8 p-6 bg-slate-800/50 rounded-2xl border border-slate-700/50">
                 <h3 class="font-semibold text-lg mb-3">📍 Get Your Chat ID</h3>
                 <ol class="text-slate-400 space-y-2">
-                    <li>1. Open Telegram and search for <a href="https://t.me/agent_comm_mcp_bot" class="text-telegram-light hover:underline">@agent_comm_mcp_bot</a></li>
+                    <li>1. Open Telegram and search for <a href="https://t.me/agent_comm_mcp_bot"
+                            class="text-telegram-light hover:underline">@agent_comm_mcp_bot</a></li>
                     <li>2. Send <code class="bg-slate-700 px-2 py-1 rounded text-sm">/start</code> to the bot</li>
                     <li>3. Copy your Chat ID from the response</li>
-                    <li>4. Replace <code class="bg-slate-700 px-2 py-1 rounded text-sm">YOUR_CHAT_ID</code> in the config above</li>
+                    <li>4. Replace <code class="bg-slate-700 px-2 py-1 rounded text-sm">YOUR_CHAT_ID</code> in the
+                        config above</li>
                 </ol>
             </div>
         </div>
@@ -197,19 +280,24 @@
     <section id="privacy" class="py-20 px-6">
         <div class="max-w-4xl mx-auto">
             <div class="text-center mb-10">
-                <div class="w-16 h-16 bg-green-500/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-3xl">🔒</div>
+                <div
+                    class="w-16 h-16 bg-green-500/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-3xl">
+                    🔒</div>
                 <h2 class="text-3xl md:text-5xl font-bold mb-4">Privacy First</h2>
                 <p class="text-slate-400 text-lg max-w-2xl mx-auto">Your conversations are yours alone.</p>
             </div>
             <div class="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-8">
                 <p class="text-slate-300 text-lg leading-relaxed mb-6">
-                    If you don't trust me with your history or logs, that's okay — <span class="text-slate-400">I don't trust myself either.</span>
+                    If you don't trust me with your history or logs, that's okay — <span class="text-slate-400">I don't
+                        trust myself either.</span>
                 </p>
                 <p class="text-slate-300 text-lg leading-relaxed mb-6">
-                    So I don't keep <strong class="text-white">any logs or any historical data</strong> of any user, including myself.
+                    So I don't keep <strong class="text-white">any logs or any historical data</strong> of any user,
+                    including myself.
                 </p>
                 <p class="text-slate-400 leading-relaxed">
-                    Your data only exists in two places: your AI provider (Cursor, Windsurf, Claude, etc.) and Telegram. That's it. This server is just a pass-through — messages come in, go out, and are forgotten.
+                    Your data only exists in two places: your AI provider (Cursor, Windsurf, Claude, etc.) and Telegram.
+                    That's it. This server is just a pass-through — messages come in, go out, and are forgotten.
                 </p>
             </div>
         </div>
@@ -217,13 +305,23 @@
 
     <section id="feedback" class="py-20 px-6 bg-slate-900/50">
         <div class="max-w-4xl mx-auto text-center">
-            <div class="w-16 h-16 bg-purple-500/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-3xl">💬</div>
+            <div class="w-16 h-16 bg-purple-500/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-3xl">
+                💬</div>
             <h2 class="text-3xl md:text-5xl font-bold mb-4">Feedback & Ideas</h2>
-            <p class="text-slate-400 text-lg max-w-2xl mx-auto mb-10">Found a bug? Have a feature idea? I'd love to hear from you.</p>
+            <p class="text-slate-400 text-lg max-w-2xl mx-auto mb-10">Found a bug? Have a feature idea? I'd love to hear
+                from you.</p>
             <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
-                <a href="https://github.com/iamkucuk/telegram-mcp-server-feedback/issues/new?template=bug_report.md" target="_blank" class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-white font-semibold px-6 py-3 rounded-xl transition-all flex items-center justify-center gap-2">🐛 Report a Bug</a>
-                <a href="https://github.com/iamkucuk/telegram-mcp-server-feedback/issues/new?template=feature_request.md" target="_blank" class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-white font-semibold px-6 py-3 rounded-xl transition-all flex items-center justify-center gap-2">💡 Request a Feature</a>
-                <a href="https://github.com/iamkucuk/telegram-mcp-server-feedback/discussions" target="_blank" class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-white font-semibold px-6 py-3 rounded-xl transition-all flex items-center justify-center gap-2">💬 Join Discussion</a>
+                <a href="https://github.com/iamkucuk/telegram-mcp-server-feedback/issues/new?template=bug_report.md"
+                    target="_blank"
+                    class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-white font-semibold px-6 py-3 rounded-xl transition-all flex items-center justify-center gap-2">🐛
+                    Report a Bug</a>
+                <a href="https://github.com/iamkucuk/telegram-mcp-server-feedback/issues/new?template=feature_request.md"
+                    target="_blank"
+                    class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-white font-semibold px-6 py-3 rounded-xl transition-all flex items-center justify-center gap-2">💡
+                    Request a Feature</a>
+                <a href="https://github.com/iamkucuk/telegram-mcp-server-feedback/discussions" target="_blank"
+                    class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-white font-semibold px-6 py-3 rounded-xl transition-all flex items-center justify-center gap-2">💬
+                    Join Discussion</a>
             </div>
         </div>
     </section>
@@ -231,10 +329,13 @@
     <footer class="py-12 px-6 border-t border-slate-800">
         <div class="max-w-6xl mx-auto flex flex-col items-center gap-4">
             <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-telegram-blue to-telegram-light flex items-center justify-center text-sm">📱</div>
+                <div
+                    class="w-8 h-8 rounded-lg bg-gradient-to-br from-telegram-blue to-telegram-light flex items-center justify-center text-sm">
+                    📱</div>
                 <span class="font-semibold">Telegram MCP Server</span>
             </div>
-            <a href="https://t.me/agent_comm_mcp_bot" target="_blank" class="text-slate-400 hover:text-white transition-colors">@agent_comm_mcp_bot</a>
+            <a href="https://t.me/agent_comm_mcp_bot" target="_blank"
+                class="text-slate-400 hover:text-white transition-colors">@agent_comm_mcp_bot</a>
             <p class="text-slate-500 text-sm">Made with ❤️ by Furkan</p>
         </div>
     </footer>
@@ -303,4 +404,5 @@
         showConfig('cursor');
     </script>
 </body>
+
 </html>
