@@ -6,8 +6,7 @@ A Model Context Protocol (MCP) server that gives AI agents a **direct line to us
 
 - **Remote Server**: Connect via URL - no local install needed
 - **Multi-Agent**: Multiple agents share one bot with isolated replies via `agent_id`
-- **Blocking Tools**: `ask_user`, `ask_yes_no`, `ask_choice`, `confirm_action` wait for user response
-- **Non-Blocking Tools**: `send_update`, `send_photo` fire-and-forget
+- **Unified Tool**: **One tool (`interact`)** to rule them all—send messages, ask questions, and present choices.
 - **Smart Reply Routing**: Button clicks and reply-to-message automatically route to correct agent
 
 ## Quick Start
@@ -55,12 +54,7 @@ claude mcp add telegram https://telegram-mcp.furkankucuk.net/mcp --header "X-Cha
 
 | Tool | What it does | Blocks? |
 |------|--------------|---------|
-| `send_update` | Tell the user something | No |
-| `ask_user` | Ask and wait for free-form reply | Yes |
-| `ask_yes_no` | Yes/No buttons, wait for click | Yes |
-| `ask_choice` | Multiple choice buttons, wait for click | Yes |
-| `confirm_action` | Confirm/Cancel before risky action | Yes |
-| `send_photo` | Send an image | No |
+| `interact` | **The Master Tool.** Send text, ask questions, or get choices. | Configurable (`wait_for_reply`) |
 | `get_messages` | Get conversation history | No |
 | `get_bot_info` | Verify bot connection | No |
 | `get_active_chats` | List known chat IDs | No |
@@ -71,8 +65,8 @@ claude mcp add telegram https://telegram-mcp.furkankucuk.net/mcp --header "X-Cha
 
 ```python
 # Pick a name once, use it forever
-send_update(message="Starting...", agent_id="my-assistant")
-ask_yes_no(question="Continue?", agent_id="my-assistant")
+interact(message="Starting...", agent_id="my-assistant")
+interact(message="Continue?", choices=["Yes", "No"], wait_for_reply=True, agent_id="my-assistant")
 ```
 
 **Why?** When the user replies, the server routes it to the correct agent. Without consistent `agent_id`, replies may go to the wrong agent.
@@ -83,10 +77,10 @@ Multiple agents can share the same chat. Each uses a different `agent_id` in too
 
 ```python
 # Agent 1: Coder
-send_update(message="Building...", agent_id="coder")
+interact(message="Building...", agent_id="coder")
 
 # Agent 2: Researcher  
-send_update(message="Searching...", agent_id="researcher")
+interact(message="Searching...", agent_id="researcher")
 ```
 
 When the user replies, the server routes the response to the correct agent based on the `agent_id`.
@@ -102,37 +96,35 @@ When the user replies, the server routes the response to the correct agent based
 
 ## Example Usage
 
-```python
-# Keep user informed
-send_update(message="🔍 Searching for files...", agent_id="helper")
+### The One Tool: `interact`
 
-# Ask for input
-result = ask_user(message="What's the project name?", agent_id="helper")
+```python
+# 1. Status Update (Non-blocking)
+interact(message="🔍 Searching for files...", agent_id="helper")
+
+# 2. Ask User (Blocking)
+result = interact(message="What's the project name?", wait_for_reply=True, agent_id="helper")
 project_name = result["reply"]
 
-# Yes/No question
-result = ask_yes_no(question="Create in current directory?", agent_id="helper")
-if result["is_yes"]:
-    # proceed
+# 3. Yes/No Question (Blocking + Buttons)
+result = interact(
+    message="Create in current directory?", 
+    choices=["Yes", "No"], 
+    wait_for_reply=True, 
+    agent_id="helper"
+)
+if result["reply"] == "Yes":
+    # proceed...
 
-# Multiple choice
-result = ask_choice(
-    question="Select framework:",
+# 4. Multiple Choice (Blocking + Buttons)
+result = interact(
+    message="Select framework:",
     choices=["React", "Vue", "Svelte"],
+    wait_for_reply=True,
     agent_id="helper"
 )
-framework = result["choice"]
+framework = result["reply"] # Returns "React", "Vue", or "Svelte"
 
-# Confirm before dangerous action
-result = confirm_action(
-    action_description="Delete all files in /tmp",
-    agent_id="helper"
-)
-if result["confirmed"]:
-    # user approved
-
-# Send completion
-send_update(message="✅ Done!", agent_id="helper")
 ```
 
 ## Self-Hosting

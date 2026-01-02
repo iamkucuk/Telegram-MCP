@@ -92,7 +92,7 @@ Server parses "coder:yes" → routes to Agent A
 **Pattern**: `asyncio.Future` with (chat_id, agent_id) correlation
 
 ```
-ask_user(agent_id="helper")
+interact(message="...", wait_for_reply=True, agent_id="helper")
   1. Create Future, store with key (chat_id, agent_id)
   2. Send message to Telegram
   3. Store message_id → agent_id mapping
@@ -121,8 +121,8 @@ ask_user(agent_id="helper")
 │  ┌───────────────────────────────────────────────────────────┐  │
 │  │                      Tools Layer                          │  │
 │  │  ┌─────────────┐ ┌─────────────┐ ┌─────────────────────┐  │  │
-│  │  │ send_update │ │  ask_user   │ │    get_messages     │  │  │
-│  │  │ (non-block) │ │  (blocking) │ │    (non-block)      │  │  │
+│  │  │  interact   │ │  interact   │ │    get_messages     │  │  │
+│  │  │ (fire-forget) │ │ (blocking)  │ │    (non-block)      │  │  │
 │  │  └─────────────┘ └─────────────┘ └─────────────────────┘  │  │
 │  └───────────────────────────────────────────────────────────┘  │
 │                              │                                  │

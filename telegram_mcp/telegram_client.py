@@ -232,6 +232,8 @@ class TelegramClient:
         text = update.message.text
         reply_to = None
         
+        logger.info(f"Received message: chat_id={chat_id}, text={text[:50]}")
+        
         if update.message.reply_to_message:
             reply_to = update.message.reply_to_message.message_id
         
@@ -246,18 +248,20 @@ class TelegramClient:
         resolved = False
         if reply_to:
             agent_id = self.response_manager.get_agent_for_message(chat_id, reply_to)
+            logger.info(f"Reply-to routing: reply_to={reply_to}, agent_id={agent_id}")
             if agent_id and self.response_manager.resolve(chat_id, text, agent_id):
-                logger.debug(f"Resolved via reply-to for chat {chat_id}, agent {agent_id}")
+                logger.info(f"Resolved via reply-to for chat {chat_id}, agent {agent_id}")
                 resolved = True
         
         # Fallback: only allow plain text if exactly ONE agent is waiting
         if not resolved:
             pending_agents = self.response_manager.get_pending_agent_ids(chat_id)
+            logger.info(f"Pending agents for chat {chat_id}: {pending_agents}")
             if len(pending_agents) == 1:
                 # Single agent waiting - safe to route without reply-to
                 agent_id = pending_agents[0]
                 if self.response_manager.resolve(chat_id, text, agent_id):
-                    logger.debug(f"Resolved for single pending agent {agent_id}")
+                    logger.info(f"Resolved for single pending agent {agent_id}")
                     resolved = True
             elif len(pending_agents) > 1:
                 # Multiple agents waiting - require reply-to
@@ -299,8 +303,9 @@ class TelegramClient:
         logger.info(f"Processing callback: chat_id={chat_id}, raw_data={raw_callback_data}")
         
         # Parse agent_id from callback_data (format: "agent_id:actual_data")
+        # Use rsplit to handle agent_ids that contain colons (e.g., "myapp:task:yes")
         if ":" in raw_callback_data:
-            agent_id, callback_data = raw_callback_data.split(":", 1)
+            agent_id, callback_data = raw_callback_data.rsplit(":", 1)
         else:
             agent_id = None
             callback_data = raw_callback_data

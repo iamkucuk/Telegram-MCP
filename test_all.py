@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end test script for Telegram MCP Server."""
+"""End-to-end test script for Telegram MCP Server (New Unified Tool)."""
 import requests
 import json
 import sys
@@ -25,24 +25,42 @@ def call_tool(session_id, name, args=None):
         timeout=120,
     )
     data = parse_sse(resp.text)
-    return json.loads(data["result"]["content"][0]["text"])
+    try:
+        if "result" in data and "content" in data["result"]:
+            content_text = data["result"]["content"][0]["text"]
+            return json.loads(content_text)
+        else:
+            print(f"Error parsing response: {data}")
+            return None
+    except Exception as e:
+        print(f"Error parsing result content: {e}, Content: {data}")
+        return None
 
 
 def main():
     # Initialize session
     print("1. Initializing MCP session...")
-    resp = requests.post(
-        BASE_URL,
-        json={
-            "jsonrpc": "2.0",
-            "method": "initialize",
-            "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test", "version": "1.0"}},
-            "id": 1,
-        },
-        headers=HEADERS,
-        timeout=10,
-    )
-    session_id = resp.headers.get("Mcp-Session-Id")
+    try:
+        resp = requests.post(
+            BASE_URL,
+            json={
+                "jsonrpc": "2.0",
+                "method": "initialize",
+                "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test", "version": "1.0"}},
+                "id": 1,
+            },
+            headers=HEADERS,
+            timeout=10,
+        )
+        session_id = resp.headers.get("Mcp-Session-Id")
+    except requests.RequestException as e:
+        print(f"❌ Failed to connect to server at {BASE_URL}. ensure it's running (python -m telegram_mcp --http --port 8765). Error: {e}")
+        return
+
+    if not session_id:
+        print("❌ Failed to get session ID")
+        return
+
     print(f"   ✅ Session: {session_id[:20]}...")
 
     # Test health check
@@ -53,55 +71,53 @@ def main():
     # Test get_bot_info
     print("\n3. Testing get_bot_info...")
     result = call_tool(session_id, "get_bot_info")
-    print(f"   ✅ Bot: @{result['bot_username']}")
+    print(f"   ✅ Bot: @{result['bot']['username']}")
 
-    # Test send_update with Markdown
-    print("\n4. Testing send_update with Markdown...")
-    result = call_tool(session_id, "send_update", {
+    # Test interact (Status)
+    print("\n4. Testing interact (Status Update)...")
+    result = call_tool(session_id, "interact", {
         "chat_id": CHAT_ID,
-        "message": "🧪 *Test 1: Markdown*\n\nThis is _italic_ and `code`.",
+        "message": "🧪 *Test 1: Status Update*\n\nThis is a non-blocking update via `interact`.",
+        "wait_for_reply": False
     })
     print(f"   ✅ Message sent: ID {result['message_id']}")
 
-    # Test send_photo
-    print("\n5. Testing send_photo...")
-    result = call_tool(session_id, "send_photo", {
+    # Test interact (Yes/No)
+    print("\n5. Testing interact (Yes/No - click a button!)...")
+    result = call_tool(session_id, "interact", {
         "chat_id": CHAT_ID,
-        "photo_url": "https://picsum.photos/300/200",
-        "caption": "🧪 *Test 2: Photo*",
+        "message": "🧪 *Test 2: Yes/No*\n\nDo you like the new unified tool?",
+        "choices": ["Yes", "No"],
+        "wait_for_reply": True
     })
-    print(f"   ✅ Photo sent: ID {result['message_id']}")
+    print(f"   ✅ Response: {result['reply']}")
 
-    # Test ask_yes_no
-    print("\n6. Testing ask_yes_no (click a button in Telegram!)...")
-    result = call_tool(session_id, "ask_yes_no", {
+    # Test interact (Multiple Choice)
+    print("\n6. Testing interact (Multiple Choice - click a button!)...")
+    result = call_tool(session_id, "interact", {
         "chat_id": CHAT_ID,
-        "question": "🧪 *Test 3: Yes/No*\n\nDo you see this message with buttons?",
-    })
-    print(f"   ✅ Response: {result['answer']} (is_yes={result['is_yes']})")
-
-    # Test ask_choice
-    print("\n7. Testing ask_choice (click a button in Telegram!)...")
-    result = call_tool(session_id, "ask_choice", {
-        "chat_id": CHAT_ID,
-        "question": "🧪 *Test 4: Multiple Choice*\n\nPick your favorite:",
+        "message": "🧪 *Test 3: Multiple Choice*\n\nThis uses button indices internally:",
         "choices": ["Option A", "Option B", "Option C"],
+        "wait_for_reply": True
     })
-    print(f"   ✅ Choice: {result['choice']} (index={result['index']})")
+    print(f"   ✅ Choice: {result['reply']}")
 
-    # Test confirm_action
-    print("\n8. Testing confirm_action (click a button in Telegram!)...")
-    result = call_tool(session_id, "confirm_action", {
+    # Test interact (Confirm)
+    print("\n7. Testing interact (Confirmation - click a button!)...")
+    result = call_tool(session_id, "interact", {
         "chat_id": CHAT_ID,
-        "action_description": "🧪 *Test 5: Confirmation*\n\nThis is a test confirmation dialog.",
+        "message": "⚠️ *Test 4: Confirmation*\n\nThis is a manual confirmation dialog using `interact`.",
+        "choices": ["Confirm", "Cancel"],
+        "wait_for_reply": True
     })
-    print(f"   ✅ Confirmed: {result['confirmed']}")
+    print(f"   ✅ Response: {result['reply']}")
 
     # Final message
-    print("\n9. Sending completion message...")
-    call_tool(session_id, "send_update", {
+    print("\n8. Sending completion message...")
+    call_tool(session_id, "interact", {
         "chat_id": CHAT_ID,
-        "message": "✅ *All tests completed successfully!*\n\nThe Telegram MCP Server is working correctly.",
+        "message": "✅ *All tests completed successfully!*\n\nThe unified `interact` tool works!",
+        "wait_for_reply": False
     })
     print("   ✅ Done!")
 

@@ -8,12 +8,7 @@ Authentication (via MCP client headers):
     - X-Chat-Id: Default chat ID for operations (optional)
 
 Tools:
-    - send_update: Non-blocking message send
-    - ask_user: Blocking message send (waits for reply)
-    - ask_yes_no: Yes/No question with buttons
-    - ask_choice: Multiple choice with buttons
-    - confirm_action: Confirmation dialog
-    - send_photo: Send photo via URL
+    - interact: Unified tool for all user interactions (messages, questions, images, choices)
     - get_messages: Retrieve message history
     - get_bot_info: Get bot information
     - get_active_chats: List active chats
@@ -27,8 +22,7 @@ Design Notes:
 import asyncio
 import logging
 import os
-from contextlib import asynccontextmanager
-from typing import AsyncIterator
+from typing import Literal
 
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
@@ -39,14 +33,8 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-# Cache for shared bot context
-_shared_context: ClientContext | None = None
-
-
 async def _get_context_async() -> ClientContext:
     """Get current request's client context."""
-    global _shared_context
-    
     # Try contextvar first (works in non-stateless mode)
     ctx = get_current_context()
     if ctx is not None:
@@ -57,22 +45,21 @@ async def _get_context_async() -> ClientContext:
     chat_id = global_headers.get("chat_id")
     agent_id = global_headers.get("agent_id", "default")
     
-    # Get shared bot client
+    # Get shared bot client from manager (always use the cached one)
     shared_token = os.environ.get("TELEGRAM_BOT_TOKEN")
     if not shared_token:
         raise RuntimeError("TELEGRAM_BOT_TOKEN not set and no X-Telegram-Token header provided.")
     
-    if _shared_context is None:
-        manager = get_manager()
-        _shared_context = await manager.get_or_create_client(shared_token)
+    manager = get_manager()
+    shared_context = await manager.get_or_create_client(shared_token)
     
     return ClientContext(
-        token=_shared_context.token,
+        token=shared_context.token,
         chat_id=chat_id,
         agent_id=agent_id,
-        client=_shared_context.client,
-        response_manager=_shared_context.response_manager,
-        message_store=_shared_context.message_store,
+        client=shared_context.client,
+        response_manager=shared_context.response_manager,
+        message_store=shared_context.message_store,
     )
 
 
@@ -152,281 +139,129 @@ mcp = FastMCP(
 
 
 @mcp.tool()
-async def send_update(
+async def interact(
     message: str,
+    wait_for_reply: bool = False,
+    choices: list[str] | None = None,
     agent_id: str | None = None,
     chat_id: int | None = None,
-    parse_mode: str = "None",
-    buttons: list[list[dict]] | None = None,
 ) -> dict:
     """
-    Tell the user something. Use this to keep them informed.
+    The ONE tool for all Telegram interactions. Use this to speak, ask, or get choices.
     
-    ONE-WAY: Does NOT wait for response. Use ask_user if you need a reply.
-    
-    Examples: "Starting task...", "Found 3 files", "✅ Done!"
+    Usage Examples:
+    - Status Update: interact("Working on it...")
+    - Ask Question: interact("What's your name?", wait_for_reply=True)
+    - Yes/No: interact("Deploy?", choices=["Yes", "No"], wait_for_reply=True)
+    - Pick Option: interact("Choose env:", choices=["Dev", "Prod"], wait_for_reply=True)
     
     Args:
-        message: What to tell the user. Supports **bold** and _italic_.
-        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
+        message: The text to send to the user.
+        wait_for_reply: If True, blocks until user replies or clicks a button.
+        choices: Optional list of labels for buttons (e.g. ["Yes", "No"]).
+        agent_id: Identifier for the calling (sub)agent to route replies correctly.
     
-    Returns: {success, message_id, chat_id}
+    Returns:
+        {
+            "success": bool,
+            "reply": str | None (the user's text or selected choice),
+            "message_id": int
+        }
     """
     ctx = await _get_context_async()
     resolved_chat_id = _get_chat_id(chat_id, ctx)
     resolved_agent_id = _get_agent_id(agent_id, ctx)
     
-    formatted_message = _format_message(message, resolved_agent_id)
-    
+    # Prepare Buttons
     reply_markup = None
-    if buttons:
-        reply_markup = {"inline_keyboard": buttons}
+    resolved_choices = choices or []
     
-    message_id = await ctx.client.send_message(
-        chat_id=resolved_chat_id,
-        text=formatted_message,
-        parse_mode=parse_mode if parse_mode != "None" else None,
-        reply_markup=reply_markup,
-    )
-    
-    return {
-        "success": True,
-        "message_id": message_id,
-        "chat_id": resolved_chat_id,
-    }
-
-
-@mcp.tool()
-async def ask_user(
-    message: str, 
-    agent_id: str | None = None,
-    chat_id: int | None = None,
-    timeout_seconds: float = 0,
-    parse_mode: str = "None",
-    buttons: list[list[dict]] | None = None,
-) -> dict:
-    """
-    Ask the user something and WAIT for their reply.
-    
-    Use when you need free-form input: names, descriptions, preferences.
-    The tool blocks until the user responds.
-    
-    Args:
-        message: Your question. Be clear about what you need.
-        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
-        timeout_seconds: 0 = wait forever (default). Set >0 to timeout.
-    
-    Returns: {success, reply, timed_out}
-    """
-    ctx = await _get_context_async()
-    resolved_chat_id = _get_chat_id(chat_id, ctx)
-    resolved_agent_id = _get_agent_id(agent_id, ctx)
-    
-    request_id, future = await ctx.response_manager.create_pending(resolved_chat_id, resolved_agent_id)
-    
-    reply_markup = None
-    if buttons:
-        # Embed agent_id in callback_data for proper routing
-        embedded_buttons = _embed_agent_in_buttons(buttons, resolved_agent_id)
+    if resolved_choices:
+        # Create buttons with indices as data to save space and avoid parsing issues
+        # We will map them back to text on response
+        button_rows = [
+            [{"text": choice, "callback_data": str(i)}]
+            for i, choice in enumerate(resolved_choices)
+        ]
+        
+        embedded_buttons = _embed_agent_in_buttons(button_rows, resolved_agent_id)
         reply_markup = {"inline_keyboard": embedded_buttons}
     
     formatted_message = _format_message(message, resolved_agent_id)
+    sent_message_id = None
     
-    message_id = await ctx.client.send_message(
-        chat_id=resolved_chat_id,
-        text=formatted_message,
-        parse_mode=parse_mode if parse_mode != "None" else None,
-        reply_markup=reply_markup,
-    )
+    # Register pending request if waiting
+    request_id = None
+    if wait_for_reply:
+        request_id, future = await ctx.response_manager.create_pending(resolved_chat_id, resolved_agent_id)
     
-    ctx.response_manager.set_message_id(request_id, message_id)
-    
+    # Send Message
     try:
-        reply = await ctx.response_manager.wait_for_response(
-            request_id=request_id,
-            timeout=timeout_seconds,
+        # Send Text
+        sent_message_id = await ctx.client.send_message(
+            chat_id=resolved_chat_id,
+            text=formatted_message,
+            reply_markup=reply_markup,
+            parse_mode=None
         )
         
-        return {
-            "success": True,
-            "reply": reply,
-            "timed_out": False,
-            "question_message_id": message_id,
-        }
-    except asyncio.TimeoutError:
-        return {
-            "success": False,
-            "reply": None,
-            "timed_out": True,
-            "question_message_id": message_id,
-        }
-
-
-@mcp.tool()
-async def ask_yes_no(
-    question: str,
-    agent_id: str | None = None,
-    chat_id: int | None = None,
-) -> dict:
-    """
-    Ask YES or NO. Shows two buttons, waits for click.
+        # Link message ID to pending request (for reply routing)
+        if request_id:
+            ctx.response_manager.set_message_id(request_id, sent_message_id)
+            
+    except Exception as e:
+        # If sending failed, cleanup pending
+        if request_id:
+            ctx.response_manager.cancel(request_id, reason=str(e))
+        raise e
     
-    Use for: "Should I continue?", "Is this correct?", "Delete this?"
-    
-    Args:
-        question: What you're asking yes/no about.
-        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
-    
-    Returns: {success, answer: "yes"|"no", is_yes: bool}
-    """
-    ctx = await _get_context_async()
-    resolved_chat_id = _get_chat_id(chat_id, ctx)
-    resolved_agent_id = _get_agent_id(agent_id, ctx)
-    
-    request_id, future = await ctx.response_manager.create_pending(resolved_chat_id, resolved_agent_id)
-    
-    buttons = [[
-        {"text": "✅ Yes", "callback_data": "yes"},
-        {"text": "❌ No", "callback_data": "no"},
-    ]]
-    embedded_buttons = _embed_agent_in_buttons(buttons, resolved_agent_id)
-    
-    formatted_question = _format_message(question, resolved_agent_id)
-    
-    message_id = await ctx.client.send_message(
-        chat_id=resolved_chat_id,
-        text=formatted_question,
-        parse_mode=None,
-        reply_markup={"inline_keyboard": embedded_buttons},
-    )
-    
-    ctx.response_manager.set_message_id(request_id, message_id)
-    reply = await ctx.response_manager.wait_for_response(request_id, timeout=0)
+    # Wait for response if needed
+    reply_text = None
+    if wait_for_reply and request_id:
+        try:
+            # wait_for_response raises error on timeout
+            raw_reply = await ctx.response_manager.wait_for_response(request_id, timeout=0) # 0 = use default
+            
+            # Map back choice index to text if applicable
+            reply_text = raw_reply
+            if resolved_choices:
+                try:
+                    idx = int(raw_reply)
+                    if 0 <= idx < len(resolved_choices):
+                        reply_text = resolved_choices[idx]
+                except ValueError:
+                    # Not an index (user likely typed a manual reply)
+                    pass
+                    
+        except asyncio.TimeoutError:
+            return {
+                "success": False,
+                "error": "timed_out",
+                "message_id": sent_message_id
+            }
     
     return {
         "success": True,
-        "answer": reply,
-        "is_yes": reply == "yes",
-    }
-
-
-@mcp.tool()
-async def ask_choice(
-    question: str,
-    choices: list[str],
-    agent_id: str | None = None,
-    chat_id: int | None = None,
-) -> dict:
-    """
-    Ask user to pick ONE option. Shows buttons, waits for click.
-    
-    Use for: selecting files, choosing actions, picking settings.
-    
-    Args:
-        question: What they're choosing.
-        choices: List of options, e.g., ["Option A", "Option B", "Option C"]
-        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
-    
-    Returns: {success, choice: str, index: int}
-    """
-    ctx = await _get_context_async()
-    resolved_chat_id = _get_chat_id(chat_id, ctx)
-    resolved_agent_id = _get_agent_id(agent_id, ctx)
-    
-    request_id, future = await ctx.response_manager.create_pending(resolved_chat_id, resolved_agent_id)
-    buttons = [[{"text": choice, "callback_data": str(i)}] for i, choice in enumerate(choices)]
-    embedded_buttons = _embed_agent_in_buttons(buttons, resolved_agent_id)
-    
-    formatted_question = _format_message(question, resolved_agent_id)
-    
-    message_id = await ctx.client.send_message(
-        chat_id=resolved_chat_id,
-        text=formatted_question,
-        parse_mode=None,
-        reply_markup={"inline_keyboard": embedded_buttons},
-    )
-    
-    ctx.response_manager.set_message_id(request_id, message_id)
-    reply = await ctx.response_manager.wait_for_response(request_id, timeout=0)
-    
-    index = int(reply)
-    return {
-        "success": True,
-        "choice": choices[index],
-        "index": index,
-    }
-
-
-@mcp.tool()
-async def confirm_action(
-    action_description: str,
-    agent_id: str | None = None,
-    chat_id: int | None = None,
-) -> dict:
-    """
-    Ask user to CONFIRM before a risky/important action.
-    
-    Use before: deleting, overwriting, deploying, sending emails, etc.
-    Shows ✅ Confirm and ❌ Cancel buttons.
-    
-    Args:
-        action_description: What will happen if they confirm.
-        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
-    
-    Returns: {success, confirmed: bool}
-    """
-    ctx = await _get_context_async()
-    resolved_chat_id = _get_chat_id(chat_id, ctx)
-    resolved_agent_id = _get_agent_id(agent_id, ctx)
-    
-    request_id, future = await ctx.response_manager.create_pending(resolved_chat_id, resolved_agent_id)
-    
-    buttons = [[
-        {"text": "✅ Confirm", "callback_data": "confirm"},
-        {"text": "❌ Cancel", "callback_data": "cancel"},
-    ]]
-    embedded_buttons = _embed_agent_in_buttons(buttons, resolved_agent_id)
-    
-    confirmation_text = f"⚠️ Confirmation Required\n\n{action_description}"
-    formatted_message = _format_message(confirmation_text, resolved_agent_id)
-    
-    message_id = await ctx.client.send_message(
-        chat_id=resolved_chat_id,
-        text=formatted_message,
-        parse_mode=None,
-        reply_markup={"inline_keyboard": embedded_buttons},
-    )
-    
-    ctx.response_manager.set_message_id(request_id, message_id)
-    reply = await ctx.response_manager.wait_for_response(request_id, timeout=0)
-    
-    return {
-        "success": True,
-        "confirmed": reply == "confirm",
+        "reply": reply_text,
+        "message_id": sent_message_id
     }
 
 
 @mcp.tool()
 async def get_messages(
-    agent_id: str | None = None,
     limit: int = 10,
+    agent_id: str | None = None,
     chat_id: int | None = None,
 ) -> dict:
     """
-    Get recent conversation history.
-    
-    HISTORY ONLY: Returns past messages, does NOT wait for new ones.
-    To get user input, use ask_user instead - it blocks until reply.
+    Get recent conversation history (last N messages).
     
     Args:
-        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
-        limit: How many messages (default 10, max 100).
-    
-    Returns: {success, messages: list, count: int}
+        limit: Number of messages to retrieve (max 50).
     """
     ctx = await _get_context_async()
     resolved_chat_id = _get_chat_id(chat_id, ctx)
-    limit = min(limit, 100)
+    limit = min(limit, 50)
     
     messages = ctx.message_store.get_messages(chat_id=resolved_chat_id, limit=limit)
     
@@ -438,99 +273,28 @@ async def get_messages(
 
 
 @mcp.tool()
-async def get_bot_info(agent_id: str | None = None) -> dict:
-    """
-    Get bot info. Use to verify connection is working.
-    
-    Args:
-        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
-    
-    Returns: {success, bot_id, bot_username, bot_name}
-    """
+async def get_bot_info() -> dict:
+    """Get connected bot information."""
     ctx = await _get_context_async()
     info = await ctx.client.get_bot_info()
-    
     return {
         "success": True,
-        "bot_id": info["id"],
-        "bot_username": info["username"],
-        "bot_name": info["first_name"],
+        "bot": info
     }
 
 
 @mcp.tool()
-async def get_active_chats(agent_id: str | None = None) -> dict:
-    """
-    List all chats that have messaged the bot.
-    
-    Use if you need to find the user's chat_id.
-    
-    Args:
-        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
-    
-    Returns: {success, chat_ids: list, count: int}
-    """
+async def get_active_chats() -> dict:
+    """List chats that have interacted with this bot."""
     ctx = await _get_context_async()
     chat_ids = ctx.message_store.get_chat_ids()
-    
     return {
         "success": True,
         "chat_ids": chat_ids,
-        "count": len(chat_ids),
-    }
-
-
-@mcp.tool()
-async def send_photo(
-    photo_url: str,
-    agent_id: str | None = None,
-    caption: str = "",
-    chat_id: int | None = None,
-    parse_mode: str = "None",
-) -> dict:
-    """
-    Send a photo to the user.
-    
-    Use for: screenshots, diagrams, generated images, charts.
-    
-    Args:
-        photo_url: Public URL of the image.
-        agent_id: Identifier as 'project_name:session_intent' (e.g., 'myapp:add-auth', 'webapp:fix-login-bug'). Infer project from git/folder, session from current task.
-        caption: Optional text below the photo.
-    
-    Returns: {success, message_id, chat_id}
-    """
-    ctx = await _get_context_async()
-    resolved_chat_id = _get_chat_id(chat_id, ctx)
-    resolved_agent_id = _get_agent_id(agent_id, ctx)
-    
-    formatted_caption = _format_message(caption, resolved_agent_id) if caption else ""
-    
-    message = await ctx.client.bot.send_photo(
-        chat_id=resolved_chat_id,
-        photo=photo_url,
-        caption=formatted_caption,
-        parse_mode=parse_mode if parse_mode != "None" else None,
-    )
-    
-    ctx.message_store.add_outgoing(
-        chat_id=resolved_chat_id,
-        message_id=message.message_id,
-        text=f"[Photo: {caption or 'no caption'}]",
-    )
-    
-    return {
-        "success": True,
-        "message_id": message.message_id,
-        "chat_id": resolved_chat_id,
+        "count": len(chat_ids)
     }
 
 
 def create_server() -> FastMCP:
-    """
-    Factory function to create the MCP server instance.
-    
-    Returns:
-        Configured FastMCP server instance
-    """
+    """Factory function to create the MCP server instance."""
     return mcp
