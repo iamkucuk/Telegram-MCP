@@ -4,20 +4,46 @@ A Model Context Protocol (MCP) server that gives AI agents a **direct line to us
 
 ## Features
 
-- **Remote Server**: Connect via URL - no local install needed
+- **Two Transports**: Run locally (stdio) or connect to hosted server (HTTP)
+- **Unified Tool**: One tool (`interact`) to send messages, ask questions, and present choices
+- **Blocking Replies**: Wait for user response with `wait_for_reply=True`
 - **Multi-Agent**: Multiple agents share one bot with isolated replies via `agent_id`
-- **Unified Tool**: **One tool (`interact`)** to rule them all—send messages, ask questions, and present choices.
-- **Smart Reply Routing**: Button clicks and reply-to-message automatically route to correct agent
 
-## Quick Start
+## Installation
 
-### 1. Get Your Chat ID
+### Option 1: Local Installation (Recommended)
 
-Message [@mcp_connector_bot](https://t.me/mcp_connector_bot) → send `/start` → copy your Chat ID.
+Install the package and run as a local MCP server. **No session conflicts, no timeouts.**
 
-### 2. Add to Your MCP Client
+```bash
+pip install telegram-mcp
+```
 
-**Cursor / Cline / Kilo Code**
+Then configure your MCP client:
+
+**Claude Desktop / Cursor / Cline**
+```json
+{
+  "mcpServers": {
+    "telegram": {
+      "command": "telegram-mcp",
+      "env": {
+        "TELEGRAM_BOT_TOKEN": "your-bot-token",
+        "TELEGRAM_CHAT_ID": "your-chat-id"
+      }
+    }
+  }
+}
+```
+
+**Get your credentials:**
+1. Create a bot via [@BotFather](https://t.me/BotFather) → copy the token
+2. Message your bot, then get your chat ID from [@mcp_connector_bot](https://t.me/mcp_connector_bot)
+
+### Option 2: Remote HTTP Server
+
+Connect to the hosted server - no local install needed.
+
 ```json
 {
   "mcpServers": {
@@ -31,150 +57,61 @@ Message [@mcp_connector_bot](https://t.me/mcp_connector_bot) → send `/start` �
 }
 ```
 
-**Windsurf**
-```json
-{
-  "mcpServers": {
-    "telegram": {
-      "serverUrl": "https://telegram-mcp.furkankucuk.net/mcp",
-      "headers": {
-        "X-Chat-Id": "YOUR_CHAT_ID"
-      }
-    }
-  }
-}
-```
-
-**Claude Code**
-```bash
-claude mcp add telegram https://telegram-mcp.furkankucuk.net/mcp --header "X-Chat-Id: YOUR_CHAT_ID"
-```
+> **Note:** HTTP mode may have connection issues with long-running sessions. Use local installation for more reliable blocking operations.
 
 ## Tools
 
 | Tool | What it does | Blocks? |
 |------|--------------|---------|
-| `interact` | **The Master Tool.** Send text, ask questions, or get choices. | Configurable (`wait_for_reply`) |
+| `interact` | Send text, ask questions, or get choices | Configurable (`wait_for_reply`) |
 | `get_messages` | Get conversation history | No |
-| `get_bot_info` | Verify bot connection | No |
-| `get_active_chats` | List known chat IDs | No |
 
-## Agent ID (Important!)
-
-**Every tool call requires `agent_id`** - a name you pick and use consistently.
+## Usage Examples
 
 ```python
-# Pick a name once, use it forever
-interact(message="Starting...", agent_id="my-assistant")
-interact(message="Continue?", choices=["Yes", "No"], wait_for_reply=True, agent_id="my-assistant")
-```
+# Status update (non-blocking)
+interact(message="🔍 Searching...")
 
-**Why?** When the user replies, the server routes it to the correct agent. Without consistent `agent_id`, replies may go to the wrong agent.
+# Ask a question (blocking)
+result = interact(message="What's the project name?", wait_for_reply=True)
+name = result["reply"]
 
-## Multi-Agent Setup
-
-Multiple agents can share the same chat. Each uses a different `agent_id` in tool calls:
-
-```python
-# Agent 1: Coder
-interact(message="Building...", agent_id="coder")
-
-# Agent 2: Researcher  
-interact(message="Searching...", agent_id="researcher")
-```
-
-When the user replies, the server routes the response to the correct agent based on the `agent_id`.
-
-### Reply Routing
-
-| Reply Type | Routing |
-|------------|---------|
-| Button click | Automatic (agent_id embedded in button) |
-| Reply-to-message | Automatic (matched to sender agent) |
-| Plain text (1 agent waiting) | Goes to that agent |
-| Plain text (multiple agents waiting) | User prompted to use reply-to |
-
-## Example Usage
-
-### The One Tool: `interact`
-
-```python
-# 1. Status Update (Non-blocking)
-interact(message="🔍 Searching for files...", agent_id="helper")
-
-# 2. Ask User (Blocking)
-result = interact(message="What's the project name?", wait_for_reply=True, agent_id="helper")
-project_name = result["reply"]
-
-# 3. Yes/No Question (Blocking + Buttons)
+# Yes/No with buttons (blocking)
 result = interact(
-    message="Create in current directory?", 
+    message="Delete this file?", 
     choices=["Yes", "No"], 
-    wait_for_reply=True, 
-    agent_id="helper"
+    wait_for_reply=True
 )
 if result["reply"] == "Yes":
     # proceed...
 
-# 4. Multiple Choice (Blocking + Buttons)
-result = interact(
-    message="Select framework:",
-    choices=["React", "Vue", "Svelte"],
-    wait_for_reply=True,
-    agent_id="helper"
-)
-framework = result["reply"] # Returns "React", "Vue", or "Svelte"
-
+# Keep the loop alive (for Telegram mode)
+result = interact(message="Done! What's next?", wait_for_reply=True)
+# The user's reply IS their next request - continue working on it
 ```
 
 ## Self-Hosting
 
-### Shared Bot Mode (Recommended)
-
-One bot serves all users. Users only need their Chat ID.
+### Docker
 
 ```bash
-# Set your bot token
-export TELEGRAM_BOT_TOKEN=your_bot_token
-
-# Run
+# Build and run
 docker build -t telegram-mcp .
-docker run -d -p 8000:8000 -e TELEGRAM_BOT_TOKEN telegram-mcp
+docker run -d -p 8000:8000 \
+  -e TELEGRAM_BOT_TOKEN=your-token \
+  telegram-mcp --http
 ```
 
-### Multi-Tenant Mode
-
-Each user provides their own bot token via `X-Telegram-Token` header.
+### Direct
 
 ```bash
-# No env var needed - users provide tokens
-docker run -d -p 8000:8000 telegram-mcp
-```
+pip install telegram-mcp
 
-Client config for multi-tenant:
-```json
-{
-  "mcpServers": {
-    "telegram": {
-      "url": "https://your-server.com/mcp",
-      "headers": {
-        "X-Telegram-Token": "USER_BOT_TOKEN",
-        "X-Chat-Id": "USER_CHAT_ID"
-      }
-    }
-  }
-}
-```
+# Stdio mode (for local MCP clients)
+TELEGRAM_BOT_TOKEN=your-token TELEGRAM_CHAT_ID=your-id telegram-mcp
 
-### Behind Reverse Proxy
-
-Works with nginx, Traefik, Caddy, etc. The server disables DNS rebinding protection for proxy compatibility.
-
-## Local Development
-
-```bash
-pip install -e .
-python -m telegram_mcp --port 8000
+# HTTP mode (for remote access)
+TELEGRAM_BOT_TOKEN=your-token telegram-mcp --http --port 8000
 ```
 
 ## Architecture

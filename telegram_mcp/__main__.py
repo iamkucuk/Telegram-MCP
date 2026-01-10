@@ -179,8 +179,41 @@ Environment Variables:
         
         uvicorn.run(starlette_app, host=args.host, port=args.port)
     else:
+        # Stdio mode - add lifespan for client manager initialization
+        import asyncio
+        
+        @contextlib.asynccontextmanager
+        async def stdio_lifespan(server):
+            """Initialize client manager for stdio transport."""
+            await init_manager()
+            
+            # Set up context from environment variables
+            token = os.environ.get("TELEGRAM_BOT_TOKEN")
+            chat_id_str = os.environ.get("TELEGRAM_CHAT_ID")
+            agent_id = os.environ.get("TELEGRAM_AGENT_ID", "default")
+            
+            if not token:
+                raise ValueError("TELEGRAM_BOT_TOKEN environment variable is required")
+            
+            manager = get_manager()
+            context = await manager.get_or_create_client(token)
+            chat_id = int(chat_id_str) if chat_id_str else None
+            
+            # Set global context for all tool calls
+            set_current_context(context, chat_id, agent_id)
+            set_global_headers(chat_id, agent_id)
+            
+            try:
+                yield
+            finally:
+                clear_current_context()
+                clear_global_headers()
+                await shutdown_manager()
+        
+        mcp.settings.lifespan = stdio_lifespan
         mcp.run(transport="stdio")
 
 
 if __name__ == "__main__":
     main()
+

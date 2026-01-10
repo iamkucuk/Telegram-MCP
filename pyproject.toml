@@ -5,30 +5,37 @@ build-backend = "hatchling.build"
 [project]
 name = "telegram-mcp"
 version = "0.1.0"
-description = "MCP server for Telegram bot interaction - supports blocking and non-blocking message operations"
+description = "MCP server that gives AI agents a direct line to users via Telegram"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 authors = [
-    { name = "Furkan" }
+    { name = "Furkan Kucuk", email = "furkankucuk.dev@gmail.com" }
 ]
-keywords = ["mcp", "telegram", "bot", "ai", "agent"]
+keywords = ["mcp", "telegram", "bot", "ai", "agent", "model-context-protocol", "llm"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Topic :: Communications :: Chat",
+    "Topic :: Software Development :: Libraries :: Python Modules",
 ]
-
 dependencies = [
     "mcp>=1.8.0",
     "python-telegram-bot>=21.0",
     "uvicorn>=0.30.0",
     "python-dotenv>=1.0.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/iamkucuk/telegram-mcp-server"
+Documentation = "https://github.com/iamkucuk/telegram-mcp-server#readme"
+Repository = "https://github.com/iamkucuk/telegram-mcp-server"
+Issues = "https://github.com/iamkucuk/telegram-mcp-server-feedback/issues"
 
 [project.optional-dependencies]
 dev = [
