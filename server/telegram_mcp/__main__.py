@@ -95,11 +95,17 @@ async def stats_endpoint(request):
 
 async def api_interact(request):
     """
-    REST API endpoint for sending messages via Telegram.
+    REST API endpoint for sending messages/media via Telegram.
     
     POST /api/interact
     Headers: X-Chat-Id (required)
-    Body: {"message": "...", "wait_for_reply": false, "choices": [...]}
+    Body: {
+        "message": "text",           # Optional if media_url provided
+        "wait_for_reply": false,
+        "choices": [...],
+        "media_type": "photo",       # Optional: photo, video, audio, document
+        "media_url": "https://..."   # Optional: URL to send
+    }
     
     Returns:
         - If wait_for_reply=False: {"reply": null, "message_id": 123}
@@ -107,7 +113,6 @@ async def api_interact(request):
           Then poll /api/poll?request_id=xxx until reply is received.
     """
     import os
-    from starlette.responses import Response
     from telegram_mcp.client_manager import ClientContext
     
     # Get chat_id from header (required for isolation)
@@ -134,8 +139,14 @@ async def api_interact(request):
         return JSONResponse({"error": "Invalid JSON body"}, status_code=400)
     
     message = body.get("message")
-    if not message:
-        return JSONResponse({"error": "message field required"}, status_code=400)
+    media_type = body.get("media_type")
+    media_url = body.get("media_url")
+    
+    if not message and not media_url:
+        return JSONResponse({"error": "message or media_url required"}, status_code=400)
+    
+    if media_type and media_type not in ["photo", "video", "audio", "document"]:
+        return JSONResponse({"error": "media_type must be: photo, video, audio, document"}, status_code=400)
     
     wait_for_reply = body.get("wait_for_reply", False)
     choices = body.get("choices")
@@ -154,17 +165,45 @@ async def api_interact(request):
         message_store=base_context.message_store,
     )
     
-    # Send message
-    from telegram_mcp.server import send_message
+    sent_message_id = None
+    request_id = None
+    resolved_choices = []
     
-    sent_message_id, request_id, resolved_choices = await send_message(
-        ctx, message, choices, wait_for_reply
-    )
+    try:
+        # Send media if provided
+        if media_url:
+            if media_type == "photo":
+                sent_message_id = await ctx.client.send_photo(chat_id, media_url, message)
+            elif media_type == "video":
+                sent_message_id = await ctx.client.send_video(chat_id, media_url, message)
+            elif media_type == "audio":
+                sent_message_id = await ctx.client.send_audio(chat_id, media_url, message)
+            elif media_type == "document":
+                sent_message_id = await ctx.client.send_document(chat_id, media_url, message)
+            else:
+                # Default to document if no type specified
+                sent_message_id = await ctx.client.send_document(chat_id, media_url, message)
+        else:
+            # Text-only message
+            from telegram_mcp.server import send_message
+            sent_message_id, request_id, resolved_choices = await send_message(
+                ctx, message, choices, wait_for_reply
+            )
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=500)
     
-    # If waiting, return request_id for polling (don't block)
+    # If waiting for reply with text message, return request_id for polling
     if wait_for_reply and request_id:
-        # Store choices for poll endpoint to use later
         ctx.response_manager.store_choices(request_id, resolved_choices)
+        return JSONResponse({
+            "status": "pending",
+            "request_id": request_id,
+            "message_id": sent_message_id,
+        })
+    
+    # If waiting for reply with media, we need to create a pending request
+    if wait_for_reply and media_url:
+        request_id, _ = await ctx.response_manager.create_pending(chat_id, agent_id)
         return JSONResponse({
             "status": "pending",
             "request_id": request_id,
@@ -173,106 +212,6 @@ async def api_interact(request):
     
     return JSONResponse({"reply": None, "message_id": sent_message_id})
 
-
-async def api_send_media(request):
-    """
-    REST API endpoint for sending media (photos, videos, audio, documents).
-    
-    POST /api/media
-    Headers: X-Chat-Id (required)
-    Body: {
-        "type": "photo" | "video" | "audio" | "document",
-        "url": "https://..." or file_id,
-        "caption": "optional caption"
-    }
-    """
-    import os
-    from telegram_mcp.client_manager import ClientContext
-    
-    # Get chat_id from header
-    chat_id_str = request.headers.get("X-Chat-Id")
-    if not chat_id_str:
-        return JSONResponse({"error": "X-Chat-Id header required"}, status_code=400)
-    
-    try:
-        chat_id = int(chat_id_str)
-    except ValueError:
-        return JSONResponse({"error": "Invalid X-Chat-Id"}, status_code=400)
-    
-    # Get shared bot token
-    token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    if not token:
-        return JSONResponse({"error": "Server not configured"}, status_code=500)
-    
-    # Parse body
-    try:
-        body = await request.json()
-    except Exception:
-        return JSONResponse({"error": "Invalid JSON body"}, status_code=400)
-    
-    media_type = body.get("type")
-    media_url = body.get("url")
-    caption = body.get("caption")
-    
-    if not media_type:
-        return JSONResponse({"error": "type field required (photo, video, audio, document)"}, status_code=400)
-    if not media_url:
-        return JSONResponse({"error": "url field required"}, status_code=400)
-    if media_type not in ["photo", "video", "audio", "document"]:
-        return JSONResponse({"error": "type must be one of: photo, video, audio, document"}, status_code=400)
-    
-    # Get client
-    manager = get_manager()
-    base_context = await manager.get_or_create_client(token)
-    
-    # Send media based on type
-    try:
-        if media_type == "photo":
-            message_id = await base_context.client.send_photo(chat_id, media_url, caption)
-        elif media_type == "video":
-            message_id = await base_context.client.send_video(chat_id, media_url, caption)
-        elif media_type == "audio":
-            message_id = await base_context.client.send_audio(chat_id, media_url, caption)
-        else:  # document
-            message_id = await base_context.client.send_document(chat_id, media_url, caption)
-        
-        return JSONResponse({"message_id": message_id})
-    except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=500)
-
-
-async def api_get_file(request):
-    """
-    REST API endpoint for getting file download URL from file_id.
-    
-    GET /api/file?file_id=xxx
-    Headers: X-Chat-Id (required for authentication)
-    """
-    import os
-    
-    # Validate chat_id (for auth)
-    chat_id_str = request.headers.get("X-Chat-Id")
-    if not chat_id_str:
-        return JSONResponse({"error": "X-Chat-Id header required"}, status_code=400)
-    
-    file_id = request.query_params.get("file_id")
-    if not file_id:
-        return JSONResponse({"error": "file_id required"}, status_code=400)
-    
-    # Get shared bot token
-    token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    if not token:
-        return JSONResponse({"error": "Server not configured"}, status_code=500)
-    
-    # Get client
-    manager = get_manager()
-    base_context = await manager.get_or_create_client(token)
-    
-    try:
-        file_url = await base_context.client.get_file_url(file_id)
-        return JSONResponse({"url": file_url})
-    except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=500)
 
 
 async def api_poll(request):
@@ -475,8 +414,6 @@ Environment Variables:
                 Route("/stats", stats_endpoint),
                 # REST API for thin stdio client
                 Route("/api/interact", api_interact, methods=["POST"]),
-                Route("/api/media", api_send_media, methods=["POST"]),
-                Route("/api/file", api_get_file, methods=["GET"]),
                 Route("/api/poll", api_poll, methods=["GET"]),
                 Route("/api/messages", api_messages, methods=["GET"]),
                 # MCP streamable HTTP

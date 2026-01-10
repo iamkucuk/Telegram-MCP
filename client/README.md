@@ -31,43 +31,32 @@ That's it! No bot token needed - the client connects to our hosted server.
 
 ### `interact`
 
-Send a message to the user via Telegram.
+Send a message or media to the user via Telegram.
 
 ```python
-# Status update
+# Simple text message
 interact(message="Working on it...")
 
-# Ask a question (blocks until user replies)
+# Wait for reply
 result = interact(message="What's next?", wait_for_reply=True)
 print(result["reply"])
 
-# Yes/No with buttons
+# Yes/No buttons
 result = interact(message="Delete?", choices=["Yes", "No"], wait_for_reply=True)
-```
 
-### `send_media`
-
-Send photos, videos, audio, or documents.
-
-```python
-# Send a photo
-send_media(media_type="photo", url="https://example.com/image.jpg", caption="Look!")
+# Send a photo with caption
+interact(message="Here's the result:", media_type="photo", media_url="https://...")
 
 # Send a document
-send_media(media_type="document", url="https://example.com/report.pdf")
-
-# Types: "photo", "video", "audio", "document"
+interact(media_type="document", media_url="https://.../report.pdf")
 ```
 
-### `get_file_url`
-
-Get download URL for a file from its Telegram file_id.
-
-```python
-# When user sends you a file, you get a file_id
-result = get_file_url(file_id="AgACAgIAAxk...")
-print(result["url"])  # Download URL
-```
+**Parameters:**
+- `message`: Text to send (optional if sending media)
+- `wait_for_reply`: Block until user replies (default: False)
+- `choices`: Button labels for quick replies
+- `media_type`: "photo", "video", "audio", or "document"
+- `media_url`: URL of media to send
 
 ### `get_messages`
 
