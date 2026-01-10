@@ -116,22 +116,34 @@ def _format_message(message: str, agent_id: str) -> str:
     return f"• {agent_id}\n\n{message}"
 
 
+def _map_choice_index(raw_reply: str, choices: list[str] | None) -> str:
+    """Map a choice index back to the original choice text."""
+    if not choices:
+        return raw_reply
+    try:
+        idx = int(raw_reply)
+        if 0 <= idx < len(choices):
+            return choices[idx]
+    except ValueError:
+        # Not an index (user likely typed a manual reply)
+        pass
+    return raw_reply
+
+
 mcp = FastMCP(
     name="Telegram MCP Server",
     instructions="""
-    The user has Telegram MCP enabled - they're on Telegram, not the IDE.
+    The user is on Telegram. Use interact() to communicate with them.
     
-    COMMUNICATE VIA TELEGRAM:
-    • Post status updates as you work (like a channel)
-    • Ask questions and wait for replies here
-    • Confirm before destructive actions
-    • Report completions and errors
+    ALWAYS use Telegram for:
+    • Status updates: interact("Starting task...") 
+    • Questions: interact("Which option?", choices=["A", "B"], wait_for_reply=True)
+    • Confirmations: interact("Delete file?", choices=["Yes", "No"], wait_for_reply=True)
+    • Results: interact("Done! Here's the output...")
     
-    The user expects interaction through Telegram, not IDE chat.
-    
-    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    The user is NOT watching the IDE - they expect all communication via Telegram.
     """,
-    stateless_http=True,
+    stateless_http=False,
     transport_security={
         "enable_dns_rebinding_protection": False,
     },
@@ -143,34 +155,35 @@ async def interact(
     message: str,
     wait_for_reply: bool = False,
     choices: list[str] | None = None,
-    agent_id: str | None = None,
-    chat_id: int | None = None,
 ) -> dict:
     """
-    The ONE tool for all Telegram interactions. Use this to speak, ask, or get choices.
+    Send a message to the user via Telegram.
     
-    Usage Examples:
-    - Status Update: interact("Working on it...")
-    - Ask Question: interact("What's your name?", wait_for_reply=True)
-    - Yes/No: interact("Deploy?", choices=["Yes", "No"], wait_for_reply=True)
-    - Pick Option: interact("Choose env:", choices=["Dev", "Prod"], wait_for_reply=True)
+    WHEN TO USE:
+    First, ask the user (in your chat) if they'll be away or prefer Telegram.
+    If yes, use Telegram for ALL communication during that session.
+    
+    KEEPING THE LOOP ALIVE:
+    In Telegram mode, DON'T just end after completing a task.
+    Instead: interact("Done! What's next?", wait_for_reply=True)
+    Then treat their reply as your next task and keep going.
+    
+    Examples:
+    - interact("Done! What's next?", wait_for_reply=True)  # Ask for next task
+    - interact("Working on it...")  # Status update
+    - interact("Delete?", choices=["Yes", "No"], wait_for_reply=True)  # Confirm
     
     Args:
-        message: The text to send to the user.
-        wait_for_reply: If True, blocks until user replies or clicks a button.
-        choices: Optional list of labels for buttons (e.g. ["Yes", "No"]).
-        agent_id: Identifier for the calling (sub)agent to route replies correctly.
+        message: Text to send.
+        wait_for_reply: Block until user replies.
+        choices: Button labels.
     
     Returns:
-        {
-            "success": bool,
-            "reply": str | None (the user's text or selected choice),
-            "message_id": int
-        }
+        reply: User's response (None if not waiting).
     """
     ctx = await _get_context_async()
-    resolved_chat_id = _get_chat_id(chat_id, ctx)
-    resolved_agent_id = _get_agent_id(agent_id, ctx)
+    resolved_chat_id = _get_chat_id(None, ctx)
+    resolved_agent_id = _get_agent_id(None, ctx)
     
     # Prepare Buttons
     reply_markup = None
@@ -215,33 +228,18 @@ async def interact(
             ctx.response_manager.cancel(request_id, reason=str(e))
         raise e
     
-    # Wait for response if needed
+    # Wait for response indefinitely if requested
     reply_text = None
     if wait_for_reply and request_id:
-        try:
-            # wait_for_response raises error on timeout
-            raw_reply = await ctx.response_manager.wait_for_response(request_id, timeout=0) # 0 = use default
-            
-            # Map back choice index to text if applicable
-            reply_text = raw_reply
-            if resolved_choices:
-                try:
-                    idx = int(raw_reply)
-                    if 0 <= idx < len(resolved_choices):
-                        reply_text = resolved_choices[idx]
-                except ValueError:
-                    # Not an index (user likely typed a manual reply)
-                    pass
-                    
-        except asyncio.TimeoutError:
-            return {
-                "success": False,
-                "error": "timed_out",
-                "message_id": sent_message_id
-            }
+        # Wait indefinitely (timeout=0) - connection stays open until user responds
+        raw_reply = await ctx.response_manager.wait_for_response(request_id, timeout=0)
+        
+        # Map back choice index to text if applicable
+        reply_text = _map_choice_index(raw_reply, resolved_choices)
     
     return {
         "success": True,
+        "status": "completed" if wait_for_reply else "sent",
         "reply": reply_text,
         "message_id": sent_message_id
     }
@@ -250,17 +248,19 @@ async def interact(
 @mcp.tool()
 async def get_messages(
     limit: int = 10,
-    agent_id: str | None = None,
-    chat_id: int | None = None,
 ) -> dict:
     """
-    Get recent conversation history (last N messages).
+    Get recent Telegram conversation history. Useful to understand what was discussed.
     
     Args:
-        limit: Number of messages to retrieve (max 50).
+        limit: Number of messages (1-50, default 10).
+    
+    Returns:
+        messages: List of message objects with text, sender, timestamp.
+        count: Number of messages.
     """
     ctx = await _get_context_async()
-    resolved_chat_id = _get_chat_id(chat_id, ctx)
+    resolved_chat_id = _get_chat_id(None, ctx)
     limit = min(limit, 50)
     
     messages = ctx.message_store.get_messages(chat_id=resolved_chat_id, limit=limit)
@@ -272,29 +272,7 @@ async def get_messages(
     }
 
 
-@mcp.tool()
-async def get_bot_info() -> dict:
-    """Get connected bot information."""
-    ctx = await _get_context_async()
-    info = await ctx.client.get_bot_info()
-    return {
-        "success": True,
-        "bot": info
-    }
-
-
-@mcp.tool()
-async def get_active_chats() -> dict:
-    """List chats that have interacted with this bot."""
-    ctx = await _get_context_async()
-    chat_ids = ctx.message_store.get_chat_ids()
-    return {
-        "success": True,
-        "chat_ids": chat_ids,
-        "count": len(chat_ids)
-    }
-
-
 def create_server() -> FastMCP:
     """Factory function to create the MCP server instance."""
     return mcp
+

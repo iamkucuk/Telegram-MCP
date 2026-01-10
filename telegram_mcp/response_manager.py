@@ -132,6 +132,7 @@ class ResponseManager:
         """Get the agent_id that sent a specific message."""
         return self._message_to_agent.get((chat_id, message_id))
     
+
     async def wait_for_response(
         self, 
         request_id: str, 
