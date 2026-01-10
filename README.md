@@ -1,129 +1,156 @@
-# Telegram MCP Server
+# Telegram MCP
 
-A Model Context Protocol (MCP) server that gives AI agents a **direct line to users via Telegram**.
+Enable AI agents to communicate with users via Telegram.
 
-## Features
+This monorepo contains:
+- **`client/`** - Thin MCP client (installable via `pip install telegram-mcp`)
+- **`server/`** - Backend API server (deployed at telegram-mcp.furkankucuk.net)
 
-- **Two Transports**: Run locally (stdio) or connect to hosted server (HTTP)
-- **Unified Tool**: One tool (`interact`) to send messages, ask questions, and present choices
-- **Blocking Replies**: Wait for user response with `wait_for_reply=True`
-- **Multi-Agent**: Multiple agents share one bot with isolated replies via `agent_id`
+## Quick Start
 
-## Installation
-
-### Option 1: Local Installation (Recommended)
-
-Install the package and run as a local MCP server. **No session conflicts, no timeouts.**
+### For Users (Install the Client)
 
 ```bash
 pip install telegram-mcp
 ```
 
-Then configure your MCP client:
+Configure your MCP client (e.g., Antigravity, Claude Desktop):
 
-**Claude Desktop / Cursor / Cline**
 ```json
 {
-  "mcpServers": {
-    "telegram": {
-      "command": "telegram-mcp",
-      "env": {
-        "TELEGRAM_BOT_TOKEN": "your-bot-token",
-        "TELEGRAM_CHAT_ID": "your-chat-id"
-      }
+  "telegram": {
+    "command": "telegram-mcp",
+    "env": {
+      "TELEGRAM_CHAT_ID": "your-chat-id"
     }
   }
 }
 ```
 
-**Get your credentials:**
-1. Create a bot via [@BotFather](https://t.me/BotFather) → copy the token
-2. Message your bot, then get your chat ID from [@mcp_connector_bot](https://t.me/mcp_connector_bot)
+**Get your chat ID:**
+1. Message [@userinfobot](https://t.me/userinfobot) on Telegram
+2. Copy your chat ID
 
-### Option 2: Remote HTTP Server
+That's it! The client connects to our hosted server - no bot token needed.
 
-Connect to the hosted server - no local install needed.
+### For Developers (Local Setup)
 
-```json
-{
-  "mcpServers": {
-    "telegram": {
-      "url": "https://telegram-mcp.furkankucuk.net/mcp",
-      "headers": {
-        "X-Chat-Id": "YOUR_CHAT_ID"
-      }
-    }
-  }
-}
+```bash
+# Clone the repo
+git clone https://github.com/iamkucuk/telegram-mcp
+cd telegram-mcp
+
+# Install client in development mode
+pip install -e client/
+
+# Run server locally (optional)
+cd server
+docker-compose up -d
 ```
-
-> **Note:** HTTP mode may have connection issues with long-running sessions. Use local installation for more reliable blocking operations.
 
 ## Tools
 
-| Tool | What it does | Blocks? |
-|------|--------------|---------|
-| `interact` | Send text, ask questions, or get choices | Configurable (`wait_for_reply`) |
-| `get_messages` | Get conversation history | No |
+| Tool | Description |
+|------|-------------|
+| `interact(message, wait_for_reply, choices)` | Send message, optionally wait for reply |
+| `send_media(type, url, caption)` | Send photo, video, audio, or document |
+| `get_file_url(file_id)` | Get download URL for a file |
+| `get_messages(limit)` | Get recent conversation history |
 
-## Usage Examples
+## Examples
 
 ```python
-# Status update (non-blocking)
-interact(message="🔍 Searching...")
+# Send a message
+interact("Working on your task...")
 
-# Ask a question (blocking)
-result = interact(message="What's the project name?", wait_for_reply=True)
-name = result["reply"]
+# Ask a question and wait for answer
+result = interact("What should I do next?", wait_for_reply=True)
+print(result["reply"])
 
-# Yes/No with buttons (blocking)
-result = interact(
-    message="Delete this file?", 
-    choices=["Yes", "No"], 
-    wait_for_reply=True
-)
+# Yes/No confirmation with buttons
+result = interact("Delete the file?", choices=["Yes", "No"], wait_for_reply=True)
 if result["reply"] == "Yes":
-    # proceed...
+    # delete the file
 
-# Keep the loop alive (for Telegram mode)
-result = interact(message="Done! What's next?", wait_for_reply=True)
-# The user's reply IS their next request - continue working on it
-```
+# Send an image
+send_media("photo", "https://example.com/image.jpg", "Look at this!")
 
-## Self-Hosting
-
-### Docker
-
-```bash
-# Build and run
-docker build -t telegram-mcp .
-docker run -d -p 8000:8000 \
-  -e TELEGRAM_BOT_TOKEN=your-token \
-  telegram-mcp --http
-```
-
-### Direct
-
-```bash
-pip install telegram-mcp
-
-# Stdio mode (for local MCP clients)
-TELEGRAM_BOT_TOKEN=your-token TELEGRAM_CHAT_ID=your-id telegram-mcp
-
-# HTTP mode (for remote access)
-TELEGRAM_BOT_TOKEN=your-token telegram-mcp --http --port 8000
+# Send a document
+send_media("document", "https://example.com/report.pdf", "Here's the report")
 ```
 
 ## Architecture
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for design details.
+```
+┌─────────────────┐     stdio     ┌─────────────────┐
+│  MCP Client     │◄─────────────►│  telegram-mcp   │
+│  (Antigravity)  │               │  (local pip)    │
+└─────────────────┘               └────────┬────────┘
+                                           │ HTTPS
+                                           ▼
+                                  ┌─────────────────┐
+                                  │  API Server     │
+                                  │  (hosted)       │
+                                  └────────┬────────┘
+                                           │
+                                           ▼
+                                  ┌─────────────────┐
+                                  │  Telegram API   │
+                                  └─────────────────┘
+```
 
-## Feedback & Feature Requests
+**Benefits:**
+- ✅ No bot token needed locally
+- ✅ No session conflicts (stdio transport)
+- ✅ Works with any proxy timeout (polling)
+- ✅ Secure - only chat_id required
 
-Found a bug? Have an idea? Visit the [feedback repo](https://github.com/iamkucuk/telegram-mcp-server-feedback):
-- [Report a bug](https://github.com/iamkucuk/telegram-mcp-server-feedback/issues/new?template=bug_report.md)
-- [Request a feature](https://github.com/iamkucuk/telegram-mcp-server-feedback/issues/new?template=feature_request.md)
-- [Join discussions](https://github.com/iamkucuk/telegram-mcp-server-feedback/discussions)
+## Project Structure
+
+```
+telegram-mcp/
+├── client/                 # PyPI package "telegram-mcp"
+│   ├── pyproject.toml
+│   ├── README.md
+│   └── telegram_mcp/
+│       └── __init__.py     # ~220 lines, all client code
+│
+├── server/                 # Backend (deployed on Juno)
+│   ├── telegram_mcp/       # Full server code
+│   ├── landing/            # Landing page
+│   ├── Dockerfile
+│   ├── docker-compose.prod.yml
+│   └── pyproject.toml
+│
+└── README.md               # This file
+```
+
+## Self-Hosting
+
+If you want to run your own server:
+
+1. Create a Telegram bot via [@BotFather](https://t.me/BotFather)
+2. Set environment variables:
+   ```bash
+   export TELEGRAM_BOT_TOKEN=your-bot-token
+   ```
+3. Deploy the server:
+   ```bash
+   cd server
+   docker-compose -f docker-compose.prod.yml up -d
+   ```
+4. Point the client to your server:
+   ```json
+   {
+     "telegram": {
+       "command": "telegram-mcp",
+       "env": {
+         "TELEGRAM_SERVER_URL": "https://your-server.com",
+         "TELEGRAM_CHAT_ID": "your-chat-id"
+       }
+     }
+   }
+   ```
 
 ## License
 

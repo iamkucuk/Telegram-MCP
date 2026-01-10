@@ -27,7 +27,10 @@ from typing import Literal
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
 
-from telegram_mcp.client_manager import get_current_context, get_manager, get_global_headers, ClientContext
+from telegram_mcp.client_manager import (
+    get_current_context, get_manager, get_global_headers, 
+    get_stdio_context, ClientContext
+)
 
 load_dotenv()
 
@@ -35,17 +38,21 @@ logger = logging.getLogger(__name__)
 
 async def _get_context_async() -> ClientContext:
     """Get current request's client context."""
-    # Try contextvar first (works in non-stateless mode)
+    # 1. Try stdio context first (simple module-level storage for stdio mode)
+    ctx = get_stdio_context()
+    if ctx is not None:
+        return ctx
+    
+    # 2. Try contextvar (works in HTTP mode with middleware)
     ctx = get_current_context()
     if ctx is not None:
         return ctx
     
-    # Stateless mode: get headers from task-scoped storage
+    # 3. Stateless HTTP mode: get headers from task-scoped storage
     global_headers = get_global_headers()
     chat_id = global_headers.get("chat_id")
     agent_id = global_headers.get("agent_id", "default")
     
-    # Get shared bot client from manager (always use the cached one)
     shared_token = os.environ.get("TELEGRAM_BOT_TOKEN")
     if not shared_token:
         raise RuntimeError("TELEGRAM_BOT_TOKEN not set and no X-Telegram-Token header provided.")
@@ -128,6 +135,65 @@ def _map_choice_index(raw_reply: str, choices: list[str] | None) -> str:
         # Not an index (user likely typed a manual reply)
         pass
     return raw_reply
+
+
+async def send_message(
+    ctx: "ClientContext",
+    message: str,
+    choices: list[str] | None = None,
+    wait_for_reply: bool = False,
+) -> tuple[int | None, str | None, list[str]]:
+    """
+    Core function to send a Telegram message.
+    
+    Returns: (message_id, request_id, resolved_choices)
+    """
+    from telegram_mcp.client_manager import ClientContext
+    
+    chat_id = ctx.chat_id
+    agent_id = ctx.agent_id
+    
+    if not chat_id:
+        raise ValueError("chat_id is required")
+    
+    # Prepare buttons
+    reply_markup = None
+    resolved_choices = choices or []
+    
+    if resolved_choices:
+        button_rows = [
+            [{"text": choice, "callback_data": str(i)}]
+            for i, choice in enumerate(resolved_choices)
+        ]
+        embedded_buttons = _embed_agent_in_buttons(button_rows, agent_id)
+        reply_markup = {"inline_keyboard": embedded_buttons}
+    
+    formatted_message = _format_message(message, agent_id)
+    
+    # Register pending request if waiting
+    request_id = None
+    if wait_for_reply:
+        request_id, _ = await ctx.response_manager.create_pending(chat_id, agent_id)
+    
+    # Send message
+    sent_message_id = None
+    try:
+        sent_message_id = await ctx.client.send_message(
+            chat_id=chat_id,
+            text=formatted_message,
+            reply_markup=reply_markup,
+            parse_mode=None
+        )
+        
+        if request_id:
+            ctx.response_manager.set_message_id(request_id, sent_message_id)
+            
+    except Exception as e:
+        if request_id:
+            ctx.response_manager.cancel(request_id, reason=str(e))
+        raise
+    
+    return sent_message_id, request_id, resolved_choices
 
 
 mcp = FastMCP(

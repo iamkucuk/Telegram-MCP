@@ -405,3 +405,173 @@ class TelegramClient:
             List of chat info dicts containing chat_id, username, first_name, etc.
         """
         return list(self._active_chats.values())
+    
+    async def send_photo(
+        self,
+        chat_id: int,
+        photo: str,
+        caption: str | None = None,
+        reply_markup: dict | None = None,
+    ) -> int:
+        """
+        Send a photo to a Telegram chat.
+        
+        Args:
+            chat_id: Telegram chat ID
+            photo: URL or file_id of the photo
+            caption: Optional caption text
+            reply_markup: Optional inline keyboard markup
+            
+        Returns:
+            The message ID of the sent message
+        """
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+        
+        keyboard = None
+        if reply_markup and "inline_keyboard" in reply_markup:
+            keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton(btn.get("text", ""), callback_data=btn.get("callback_data", ""))
+                 for btn in row]
+                for row in reply_markup["inline_keyboard"]
+            ])
+        
+        message = await self.bot.send_photo(
+            chat_id=chat_id,
+            photo=photo,
+            caption=caption,
+            reply_markup=keyboard,
+        )
+        
+        logger.debug(f"Sent photo {message.message_id} to chat {chat_id}")
+        return message.message_id
+    
+    async def send_video(
+        self,
+        chat_id: int,
+        video: str,
+        caption: str | None = None,
+        reply_markup: dict | None = None,
+    ) -> int:
+        """
+        Send a video to a Telegram chat.
+        
+        Args:
+            chat_id: Telegram chat ID
+            video: URL or file_id of the video
+            caption: Optional caption text
+            reply_markup: Optional inline keyboard markup
+            
+        Returns:
+            The message ID of the sent message
+        """
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+        
+        keyboard = None
+        if reply_markup and "inline_keyboard" in reply_markup:
+            keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton(btn.get("text", ""), callback_data=btn.get("callback_data", ""))
+                 for btn in row]
+                for row in reply_markup["inline_keyboard"]
+            ])
+        
+        message = await self.bot.send_video(
+            chat_id=chat_id,
+            video=video,
+            caption=caption,
+            reply_markup=keyboard,
+        )
+        
+        logger.debug(f"Sent video {message.message_id} to chat {chat_id}")
+        return message.message_id
+    
+    async def send_audio(
+        self,
+        chat_id: int,
+        audio: str,
+        caption: str | None = None,
+        reply_markup: dict | None = None,
+    ) -> int:
+        """
+        Send an audio file to a Telegram chat.
+        
+        Args:
+            chat_id: Telegram chat ID
+            audio: URL or file_id of the audio
+            caption: Optional caption text
+            reply_markup: Optional inline keyboard markup
+            
+        Returns:
+            The message ID of the sent message
+        """
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+        
+        keyboard = None
+        if reply_markup and "inline_keyboard" in reply_markup:
+            keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton(btn.get("text", ""), callback_data=btn.get("callback_data", ""))
+                 for btn in row]
+                for row in reply_markup["inline_keyboard"]
+            ])
+        
+        message = await self.bot.send_audio(
+            chat_id=chat_id,
+            audio=audio,
+            caption=caption,
+            reply_markup=keyboard,
+        )
+        
+        logger.debug(f"Sent audio {message.message_id} to chat {chat_id}")
+        return message.message_id
+    
+    async def send_document(
+        self,
+        chat_id: int,
+        document: str,
+        caption: str | None = None,
+        reply_markup: dict | None = None,
+    ) -> int:
+        """
+        Send a document to a Telegram chat.
+        
+        Args:
+            chat_id: Telegram chat ID
+            document: URL or file_id of the document
+            caption: Optional caption text
+            reply_markup: Optional inline keyboard markup
+            
+        Returns:
+            The message ID of the sent message
+        """
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+        
+        keyboard = None
+        if reply_markup and "inline_keyboard" in reply_markup:
+            keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton(btn.get("text", ""), callback_data=btn.get("callback_data", ""))
+                 for btn in row]
+                for row in reply_markup["inline_keyboard"]
+            ])
+        
+        message = await self.bot.send_document(
+            chat_id=chat_id,
+            document=document,
+            caption=caption,
+            reply_markup=keyboard,
+        )
+        
+        logger.debug(f"Sent document {message.message_id} to chat {chat_id}")
+        return message.message_id
+    
+    async def get_file_url(self, file_id: str) -> str:
+        """
+        Get the download URL for a file.
+        
+        Args:
+            file_id: Telegram file_id
+            
+        Returns:
+            URL to download the file
+        """
+        file = await self.bot.get_file(file_id)
+        return file.file_path
+

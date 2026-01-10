@@ -74,7 +74,21 @@ class ResponseManager:
         self._pending: dict[str, PendingRequest] = {}
         self._chat_agent_pending: dict[tuple[int, str], list[str]] = {}
         self._message_to_agent: dict[tuple[int, int], str] = {}  # (chat_id, message_id) -> agent_id
+        self._choices: dict[str, list[str]] = {}  # request_id -> choices for mapping
         self._default_timeout = default_timeout
+    
+    def store_choices(self, request_id: str, choices: list[str]) -> None:
+        """Store choices for a request (used when polling for response)."""
+        if choices:
+            self._choices[request_id] = choices
+    
+    def get_choices(self, request_id: str) -> list[str] | None:
+        """Get stored choices for a request."""
+        return self._choices.get(request_id)
+    
+    def get_pending(self, request_id: str) -> PendingRequest | None:
+        """Get a pending request by ID."""
+        return self._pending.get(request_id)
     
     async def create_pending(
         self, chat_id: int, agent_id: str = "default"

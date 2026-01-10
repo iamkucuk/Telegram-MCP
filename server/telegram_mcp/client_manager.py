@@ -35,6 +35,9 @@ _current_context: ContextVar[ClientContext | None] = ContextVar("telegram_contex
 _task_headers: dict[int, dict[str, str | int | None]] = {}
 _current_task_id: ContextVar[int | None] = ContextVar("current_task_id", default=None)
 
+# Simple module-level context for stdio mode (persists across all tasks)
+_stdio_context: ClientContext | None = None
+
 
 class TelegramClientManager:
     """
@@ -166,6 +169,23 @@ def get_current_context() -> ClientContext | None:
 def clear_current_context() -> None:
     """Clear the current request's client context."""
     _current_context.set(None)
+
+
+def set_stdio_context(context: ClientContext) -> None:
+    """Set the stdio context (module-level, persists across all tasks)."""
+    global _stdio_context
+    _stdio_context = context
+
+
+def get_stdio_context() -> ClientContext | None:
+    """Get the stdio context."""
+    return _stdio_context
+
+
+def clear_stdio_context() -> None:
+    """Clear the stdio context."""
+    global _stdio_context
+    _stdio_context = None
 
 
 def set_global_headers(chat_id: int | None = None, agent_id: str | None = None) -> None:
