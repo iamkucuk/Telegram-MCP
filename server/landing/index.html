@@ -271,9 +271,9 @@
                 <button onclick="showConfig('cline')"
                     class="config-tab px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all"
                     data-tab="cline">📝 Cline</button>
-                <button onclick="showConfig('antigravity')"
+                <button onclick="showConfig('stdio')"
                     class="config-tab px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all"
-                    data-tab="antigravity">🚀 Antigravity</button>
+                    data-tab="stdio">📦 Stdio (uvx)</button>
             </div>
 
             <div class="code-block rounded-2xl p-6 border border-slate-700/50 overflow-x-auto">
@@ -410,8 +410,8 @@
   }
 }`
             },
-            antigravity: {
-                filename: 'mcp_config.json (uses uvx)',
+            stdio: {
+                filename: 'Any MCP client config (uses uvx)',
                 config: `{
   "mcpServers": {
     "telegram": {
@@ -424,6 +424,7 @@
   }
 }
 
+// Works with any MCP client that supports stdio transport
 // uvx runs the package without installing globally
 // Supports local file upload (media_path) and receiving media!`
             }
