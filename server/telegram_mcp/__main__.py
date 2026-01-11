@@ -141,9 +141,11 @@ async def api_interact(request):
     message = body.get("message")
     media_type = body.get("media_type")
     media_url = body.get("media_url")
+    media_data = body.get("media_data")  # base64 encoded file
+    media_filename = body.get("media_filename")
     
-    if not message and not media_url:
-        return JSONResponse({"error": "message or media_url required"}, status_code=400)
+    if not message and not media_url and not media_data:
+        return JSONResponse({"error": "message, media_url, or media_data required"}, status_code=400)
     
     if media_type and media_type not in ["photo", "video", "audio", "document"]:
         return JSONResponse({"error": "media_type must be: photo, video, audio, document"}, status_code=400)
@@ -168,21 +170,51 @@ async def api_interact(request):
     sent_message_id = None
     request_id = None
     resolved_choices = []
+    temp_file_path = None
     
     try:
+        # Handle base64 file upload
+        if media_data:
+            import base64
+            import tempfile
+            
+            # Decode and save to temp file
+            file_bytes = base64.b64decode(media_data)
+            suffix = ""
+            if media_filename:
+                suffix = os.path.splitext(media_filename)[1]
+            
+            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as f:
+                f.write(file_bytes)
+                temp_file_path = f.name
+            
+            # Use file path for sending
+            media_url = temp_file_path
+        
         # Send media if provided
         if media_url:
-            if media_type == "photo":
-                sent_message_id = await ctx.client.send_photo(chat_id, media_url, message)
-            elif media_type == "video":
-                sent_message_id = await ctx.client.send_video(chat_id, media_url, message)
-            elif media_type == "audio":
-                sent_message_id = await ctx.client.send_audio(chat_id, media_url, message)
-            elif media_type == "document":
-                sent_message_id = await ctx.client.send_document(chat_id, media_url, message)
+            # For local files, we need to open them
+            if temp_file_path or (media_url and os.path.exists(media_url)):
+                file_to_send = open(media_url, "rb")
             else:
-                # Default to document if no type specified
-                sent_message_id = await ctx.client.send_document(chat_id, media_url, message)
+                file_to_send = media_url  # URL string
+            
+            try:
+                if media_type == "photo":
+                    sent_message_id = await ctx.client.send_photo(chat_id, file_to_send, message)
+                elif media_type == "video":
+                    sent_message_id = await ctx.client.send_video(chat_id, file_to_send, message)
+                elif media_type == "audio":
+                    sent_message_id = await ctx.client.send_audio(chat_id, file_to_send, message)
+                elif media_type == "document":
+                    sent_message_id = await ctx.client.send_document(chat_id, file_to_send, message)
+                else:
+                    # Default to document if no type specified
+                    sent_message_id = await ctx.client.send_document(chat_id, file_to_send, message)
+            finally:
+                # Close file handle if we opened one
+                if hasattr(file_to_send, 'close'):
+                    file_to_send.close()
         else:
             # Text-only message
             from telegram_mcp.server import send_message
@@ -191,6 +223,13 @@ async def api_interact(request):
             )
     except Exception as e:
         return JSONResponse({"error": str(e)}, status_code=500)
+    finally:
+        # Clean up temp file
+        if temp_file_path and os.path.exists(temp_file_path):
+            try:
+                os.unlink(temp_file_path)
+            except Exception:
+                pass
     
     # If waiting for reply with text message, return request_id for polling
     if wait_for_reply and request_id:
@@ -202,7 +241,7 @@ async def api_interact(request):
         })
     
     # If waiting for reply with media, we need to create a pending request
-    if wait_for_reply and media_url:
+    if wait_for_reply and (media_url or media_data):
         request_id, _ = await ctx.response_manager.create_pending(chat_id, agent_id)
         return JSONResponse({
             "status": "pending",

@@ -44,19 +44,23 @@ print(result["reply"])
 # Yes/No buttons
 result = interact(message="Delete?", choices=["Yes", "No"], wait_for_reply=True)
 
-# Send a photo with caption
+# Send a photo from URL
 interact(message="Here's the result:", media_type="photo", media_url="https://...")
 
+# Send a local file
+interact(message="Generated image:", media_type="photo", media_path="/path/to/image.png")
+
 # Send a document
-interact(media_type="document", media_url="https://.../report.pdf")
+interact(media_type="document", media_path="/path/to/report.pdf")
 ```
 
 **Parameters:**
 - `message`: Text to send (optional if sending media)
 - `wait_for_reply`: Block until user replies (default: False)
 - `choices`: Button labels for quick replies
-- `media_type`: "photo", "video", "audio", or "document"
-- `media_url`: URL of media to send
+- `media_type`: "photo", "video", "audio", or "document" (auto-detected from extension if not provided)
+- `media_url`: URL of remote media to send
+- `media_path`: Local file path to upload and send
 
 ### `get_messages`
 

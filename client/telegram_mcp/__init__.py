@@ -6,9 +6,11 @@ Uses polling for replies to work around proxy timeouts.
 """
 
 import asyncio
+import base64
 import logging
 import os
 import sys
+from pathlib import Path
 
 import httpx
 from mcp.server.fastmcp import FastMCP
@@ -52,6 +54,18 @@ async def _poll_for_reply(client: httpx.AsyncClient, request_id: str) -> dict:
         await asyncio.sleep(POLL_INTERVAL)
 
 
+def _encode_file(file_path: str) -> tuple[str, str]:
+    """Read and base64 encode a local file."""
+    path = Path(file_path)
+    if not path.exists():
+        raise FileNotFoundError(f"File not found: {file_path}")
+    
+    with open(path, "rb") as f:
+        data = base64.b64encode(f.read()).decode("utf-8")
+    
+    return data, path.name
+
+
 @mcp.tool()
 async def interact(
     message: str | None = None,
@@ -59,6 +73,7 @@ async def interact(
     choices: list[str] | None = None,
     media_type: str | None = None,
     media_url: str | None = None,
+    media_path: str | None = None,
 ) -> dict:
     """
     Send a message or media to the user via Telegram.
@@ -68,7 +83,8 @@ async def interact(
         wait_for_reply: If True, block until user replies.
         choices: Button labels for quick replies.
         media_type: Type of media - "photo", "video", "audio", or "document".
-        media_url: URL of the media file to send.
+        media_url: URL of the media file to send (for remote files).
+        media_path: Local file path to send (for local files).
 
     Returns:
         For text replies: {"reply": "user's text"}
@@ -85,29 +101,54 @@ async def interact(
         # Yes/No buttons
         result = interact("Delete?", choices=["Yes", "No"], wait_for_reply=True)
         
-        # Send a photo with caption
+        # Send a photo from URL
         interact("Here's the result:", media_type="photo", media_url="https://...")
         
+        # Send a local file
+        interact("Generated image:", media_type="photo", media_path="/path/to/image.png")
+        
         # Send a document
-        interact(media_type="document", media_url="https://.../report.pdf")
+        interact(media_type="document", media_path="/path/to/report.pdf")
     """
     if not CHAT_ID:
         raise RuntimeError("TELEGRAM_CHAT_ID environment variable required")
     
-    if not message and not media_url:
-        raise ValueError("Either message or media_url must be provided")
+    if not message and not media_url and not media_path:
+        raise ValueError("Either message, media_url, or media_path must be provided")
+    
+    if media_url and media_path:
+        raise ValueError("Cannot specify both media_url and media_path")
+
+    # Prepare request body
+    body = {
+        "message": message,
+        "wait_for_reply": wait_for_reply,
+        "choices": choices,
+        "media_type": media_type,
+        "media_url": media_url,
+    }
+    
+    # Handle local file upload
+    if media_path:
+        media_data, media_filename = _encode_file(media_path)
+        body["media_data"] = media_data
+        body["media_filename"] = media_filename
+        
+        # Infer media_type from extension if not provided
+        if not media_type:
+            ext = Path(media_path).suffix.lower()
+            type_map = {
+                ".jpg": "photo", ".jpeg": "photo", ".png": "photo", ".gif": "photo", ".webp": "photo",
+                ".mp4": "video", ".mov": "video", ".avi": "video", ".webm": "video",
+                ".mp3": "audio", ".ogg": "audio", ".wav": "audio", ".m4a": "audio",
+            }
+            body["media_type"] = type_map.get(ext, "document")
 
     async with httpx.AsyncClient(timeout=120) as client:
         response = await client.post(
             f"{SERVER_URL}/api/interact",
             headers={"X-Chat-Id": CHAT_ID},
-            json={
-                "message": message,
-                "wait_for_reply": wait_for_reply,
-                "choices": choices,
-                "media_type": media_type,
-                "media_url": media_url,
-            },
+            json=body,
         )
         
         if response.status_code != 200:
