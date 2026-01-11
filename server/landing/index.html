@@ -271,9 +271,9 @@
                 <button onclick="showConfig('cline')"
                     class="config-tab px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all"
                     data-tab="cline">📝 Cline</button>
-                <button onclick="showConfig('stdio')"
+                <button onclick="showConfig('http')"
                     class="config-tab px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all"
-                    data-tab="stdio">📦 Stdio (uvx)</button>
+                    data-tab="http">🌐 HTTP (alt)</button>
             </div>
 
             <div class="code-block rounded-2xl p-6 border border-slate-700/50 overflow-x-auto">
@@ -369,9 +369,10 @@
                 config: `{
   "mcpServers": {
     "telegram": {
-      "url": "https://telegram-mcp.furkankucuk.net/mcp",
-      "headers": {
-        "X-Chat-Id": "YOUR_CHAT_ID"
+      "command": "uvx",
+      "args": ["telegram-mcp"],
+      "env": {
+        "TELEGRAM_CHAT_ID": "YOUR_CHAT_ID"
       }
     }
   }
@@ -382,9 +383,10 @@
                 config: `{
   "mcpServers": {
     "telegram": {
-      "serverUrl": "https://telegram-mcp.furkankucuk.net/mcp",
-      "headers": {
-        "X-Chat-Id": "YOUR_CHAT_ID"
+      "command": "uvx",
+      "args": ["telegram-mcp"],
+      "env": {
+        "TELEGRAM_CHAT_ID": "YOUR_CHAT_ID"
       }
     }
   }
@@ -393,25 +395,11 @@
             claude: {
                 filename: 'Terminal',
                 config: `claude mcp add telegram \\
-  --transport http \\
-  --url https://telegram-mcp.furkankucuk.net/mcp \\
-  --header "X-Chat-Id: YOUR_CHAT_ID"`
+  uvx telegram-mcp \\
+  --env TELEGRAM_CHAT_ID=YOUR_CHAT_ID`
             },
             cline: {
                 filename: 'Cline MCP Settings',
-                config: `{
-  "mcpServers": {
-    "telegram": {
-      "url": "https://telegram-mcp.furkankucuk.net/mcp",
-      "headers": {
-        "X-Chat-Id": "YOUR_CHAT_ID"
-      }
-    }
-  }
-}`
-            },
-            stdio: {
-                filename: 'Any MCP client config (uses uvx)',
                 config: `{
   "mcpServers": {
     "telegram": {
@@ -422,11 +410,24 @@
       }
     }
   }
+}`
+            },
+            http: {
+                filename: 'Alternative: Streamable HTTP (no local install)',
+                config: `// If your client doesn't support stdio, use streamable HTTP:
+
+{
+  "mcpServers": {
+    "telegram": {
+      "url": "https://telegram-mcp.furkankucuk.net/mcp",
+      "headers": {
+        "X-Chat-Id": "YOUR_CHAT_ID"
+      }
+    }
+  }
 }
 
-// Works with any MCP client that supports stdio transport
-// uvx runs the package without installing globally
-// Supports local file upload (media_path) and receiving media!`
+// Note: HTTP mode doesn't support local file upload (media_path)`
             }
         };
 
