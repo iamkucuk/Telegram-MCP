@@ -62,6 +62,27 @@ interact(media_type="document", media_path="/path/to/report.pdf")
 - `media_url`: URL of remote media to send
 - `media_path`: Local file path to upload and send
 
+**Response format:**
+```python
+# Text reply
+{"reply": "user's text message"}
+
+# Media reply (when user sends photo/video/audio/document)
+{
+    "reply": {
+        "text": "caption if any",
+        "media": {
+            "type": "photo",
+            "file_id": "telegram_file_id",
+            "url": "https://api.telegram.org/file/..."
+        }
+    }
+}
+
+# No reply (when wait_for_reply=False)
+{"reply": None, "message_id": 123}
+```
+
 ### `get_messages`
 
 Get recent conversation history.

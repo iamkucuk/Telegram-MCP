@@ -104,6 +104,11 @@ class TelegramClient:
             filters.TEXT & ~filters.COMMAND,
             self._handle_message,
         ))
+        # Handle media messages
+        self._app.add_handler(MessageHandler(
+            filters.PHOTO | filters.VIDEO | filters.AUDIO | filters.Document.ALL | filters.VOICE,
+            self._handle_media,
+        ))
         self._app.add_handler(CallbackQueryHandler(self._handle_callback))
         
         await self._app.initialize()
@@ -335,6 +340,110 @@ class TelegramClient:
         
         if not resolved:
             logger.warning(f"No pending request found for chat {chat_id}")
+    
+    async def _handle_media(self, update: Update, context) -> None:
+        """
+        Handle incoming media messages (photos, videos, audio, documents, voice).
+        
+        Extracts media info and resolves the file_id to a download URL.
+        Passes a dict with text and media info to ResponseManager.
+        """
+        if not update.message:
+            return
+        
+        chat_id = update.effective_chat.id if update.effective_chat else None
+        if chat_id is None:
+            return
+        
+        message = update.message
+        message_id = message.message_id
+        caption = message.caption or ""
+        reply_to = message.reply_to_message.message_id if message.reply_to_message else None
+        
+        # Determine media type and get file_id
+        media_type = None
+        file_id = None
+        
+        if message.photo:
+            media_type = "photo"
+            # Get largest photo size
+            file_id = message.photo[-1].file_id
+        elif message.video:
+            media_type = "video"
+            file_id = message.video.file_id
+        elif message.audio:
+            media_type = "audio"
+            file_id = message.audio.file_id
+        elif message.voice:
+            media_type = "voice"
+            file_id = message.voice.file_id
+        elif message.document:
+            media_type = "document"
+            file_id = message.document.file_id
+        
+        if not file_id:
+            logger.warning("Could not extract file_id from media message")
+            return
+        
+        logger.info(f"Received {media_type}: chat_id={chat_id}, file_id={file_id[:20]}...")
+        
+        # Get download URL for the file
+        try:
+            file = await self.bot.get_file(file_id)
+            file_url = file.file_path
+        except Exception as e:
+            logger.error(f"Failed to get file URL: {e}")
+            file_url = None
+        
+        # Create structured reply with media info
+        reply_data = {
+            "text": caption,
+            "media": {
+                "type": media_type,
+                "file_id": file_id,
+                "url": file_url,
+            }
+        }
+        
+        # Store in message store
+        self.message_store.add_incoming(
+            chat_id=chat_id,
+            message_id=message_id,
+            text=f"[{media_type.title()}: {caption or 'no caption'}]",
+            reply_to_message_id=reply_to,
+        )
+        
+        # Try to resolve to a pending request
+        resolved = False
+        
+        # Try reply-to-message routing first
+        if reply_to:
+            agent_id = self.response_manager.get_agent_for_message(chat_id, reply_to)
+            if agent_id and self.response_manager.resolve(chat_id, reply_data, agent_id):
+                logger.info(f"Resolved media via reply-to for chat {chat_id}, agent {agent_id}")
+                resolved = True
+        
+        # Fallback: single agent waiting
+        if not resolved:
+            pending_agents = self.response_manager.get_pending_agent_ids(chat_id)
+            if len(pending_agents) == 1:
+                agent_id = pending_agents[0]
+                if self.response_manager.resolve(chat_id, reply_data, agent_id):
+                    logger.info(f"Resolved media for single pending agent {agent_id}")
+                    resolved = True
+            elif len(pending_agents) > 1:
+                await self.bot.send_message(
+                    chat_id=chat_id,
+                    text=(
+                        "⚠️ Multiple agents are waiting for your response.\n\n"
+                        "Please **reply to the specific message** you want to respond to "
+                        "(long-press the message → Reply)."
+                    ),
+                    parse_mode="Markdown",
+                )
+        
+        if not resolved:
+            logger.debug(f"No pending request for media from chat {chat_id}")
     
     async def send_message(
         self,
