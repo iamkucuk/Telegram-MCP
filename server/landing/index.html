@@ -194,6 +194,22 @@
                     <span class="inline-block mt-4 text-xs bg-slate-700 text-slate-300 px-2 py-1 rounded">Routing:
                         Agent-ID</span>
                 </div>
+                <div
+                    class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
+                    <div class="w-12 h-12 bg-pink-500/10 rounded-xl flex items-center justify-center mb-4 text-2xl">📷
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">Send Media</h3>
+                    <p class="text-slate-400">Send photos, videos, documents from URL or local files to the user.</p>
+                    <div class="mt-4 bg-slate-950/50 p-2 rounded text-xs font-mono text-telegram-light">interact(media_type="photo", media_url="...")</div>
+                </div>
+                <div
+                    class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
+                    <div class="w-12 h-12 bg-yellow-500/10 rounded-xl flex items-center justify-center mb-4 text-2xl">📥
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">Receive Media</h3>
+                    <p class="text-slate-400">Users can reply with photos, voice notes, files — all returned with download URLs.</p>
+                    <span class="inline-block mt-4 text-xs bg-yellow-500/20 text-yellow-300 px-2 py-1 rounded">Media → URL</span>
+                </div>
             </div>
         </div>
     </section>
@@ -252,6 +268,9 @@
                 <button onclick="showConfig('cline')"
                     class="config-tab px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all"
                     data-tab="cline">📝 Cline</button>
+                <button onclick="showConfig('antigravity')"
+                    class="config-tab px-4 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition-all"
+                    data-tab="antigravity">🚀 Antigravity</button>
             </div>
 
             <div class="code-block rounded-2xl p-6 border border-slate-700/50 overflow-x-auto">
@@ -387,6 +406,25 @@
     }
   }
 }`
+            },
+            antigravity: {
+                filename: 'pip install + mcp_config.json',
+                config: `# Install the thin client (no dependencies on server)
+pip install telegram-mcp
+
+# Then add to your MCP config:
+{
+  "mcpServers": {
+    "telegram": {
+      "command": "telegram-mcp",
+      "env": {
+        "TELEGRAM_CHAT_ID": "YOUR_CHAT_ID"
+      }
+    }
+  }
+}
+
+# Supports local file upload (media_path) and receiving media!`
             }
         };
 
