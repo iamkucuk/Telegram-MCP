@@ -42,3 +42,17 @@ MCP Client (Antigravity) ←stdio→ telegram-mcp (pip) ←HTTPS→ API Server (
 - stdio transport (no HTTP session conflicts)
 - Polling for wait_for_reply (avoids Nginx 60s timeout)
 - Thin client (no bot token locally, just httpx)
+- Base64 file upload for local files
+- Server-side file_id → URL resolution for media
+
+## Media Support
+
+**Sending:**
+- `media_url`: Send from remote URL
+- `media_path`: Send local file (base64 encoded, auto-deleted after send)
+- Auto-detect media_type from file extension
+
+**Receiving:**
+- Photos, videos, audio, voice notes, documents
+- Reply includes: `{text, media: {type, file_id, url}}`
+- URL is resolved server-side via Telegram API
