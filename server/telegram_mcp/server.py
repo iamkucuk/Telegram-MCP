@@ -207,7 +207,14 @@ mcp = FastMCP(
     • Confirmations: interact("Delete file?", choices=["Yes", "No"], wait_for_reply=True)
     • Results: interact("Done! Here's the output...")
     
+    CRITICAL: After receiving a user reply, ALWAYS acknowledge immediately!
+    Example:
+        result = interact("What should I do?", wait_for_reply=True)
+        interact(f"Got it! Working on: {result['reply']}")  # <-- Acknowledge!
+        # ... then do the work
+    
     The user is NOT watching the IDE - they expect all communication via Telegram.
+    Without acknowledgement, they don't know if you received their reply.
     """,
     stateless_http=False,
     transport_security={
@@ -234,10 +241,23 @@ async def interact(
     Instead: interact("Done! What's next?", wait_for_reply=True)
     Then treat their reply as your next task and keep going.
     
+    CRITICAL - ALWAYS ACKNOWLEDGE USER REPLIES:
+    After receiving a user's reply, IMMEDIATELY send an acknowledgement so they 
+    know you received their input. Users can't see your IDE - without acknowledgement,
+    they don't know if you're working on their request or if something broke.
+    
     Examples:
-    - interact("Done! What's next?", wait_for_reply=True)  # Ask for next task
+    - result = interact("What should I do?", wait_for_reply=True)
+      interact(f"Got it! Working on: {result['reply']}")  # <-- Acknowledge first!
+      # ... then do the actual work
+      
+    - result = interact("Delete?", choices=["Yes", "No"], wait_for_reply=True)
+      if result["reply"] == "Yes":
+          interact("Deleting now...")  # <-- Acknowledge before action!
+          # ... perform deletion
+          
     - interact("Working on it...")  # Status update
-    - interact("Delete?", choices=["Yes", "No"], wait_for_reply=True)  # Confirm
+    - interact("Done! What's next?", wait_for_reply=True)  # Ask for next task
     
     Args:
         message: Text to send.

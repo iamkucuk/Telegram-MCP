@@ -107,24 +107,32 @@ async def interact(
         For media replies: {"reply": {"text": "caption", "media": {"type": "photo", "url": "..."}}}
         When not waiting: {"reply": None, "message_id": 123}
 
+    IMPORTANT - User Experience Guidelines:
+        After receiving a user's reply (when wait_for_reply=True), ALWAYS send an 
+        acknowledgement message immediately so the user knows you received their input 
+        and are working on it. Users cannot see what you're doing - without acknowledgement, 
+        they don't know if their reply was received or if you're processing it.
+
     Examples:
-        # Simple text message
+        # Simple status update
         interact("Working on it...")
         
-        # Wait for reply
+        # Ask a question and acknowledge the response
         result = interact("What should I do?", wait_for_reply=True)
+        interact(f"Got it! Working on: {result['reply']}")  # <-- Acknowledge!
+        # ... then do the actual work
         
-        # Yes/No buttons
+        # Yes/No with acknowledgement
         result = interact("Delete?", choices=["Yes", "No"], wait_for_reply=True)
+        if result["reply"] == "Yes":
+            interact("Deleting now...")  # <-- Acknowledge before action!
+            # ... perform deletion
         
         # Send a photo from URL
         interact("Here's the result:", media_type="photo", media_url="https://...")
         
         # Send a local file
         interact("Generated image:", media_type="photo", media_path="/path/to/image.png")
-        
-        # Send a document
-        interact(media_type="document", media_path="/path/to/report.pdf")
     """
     if not CHAT_ID:
         raise RuntimeError("TELEGRAM_CHAT_ID environment variable required")
