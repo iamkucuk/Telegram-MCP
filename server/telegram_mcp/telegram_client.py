@@ -249,7 +249,7 @@ class TelegramClient:
             reply_to_message_id=reply_to,
         )
         
-        # Try reply-to-message routing first (most accurate - routes to specific request)
+        # Try reply-to-message routing (REQUIRED for pending requests)
         resolved = False
         if reply_to:
             # Use resolve_by_message_id for precision routing
@@ -264,31 +264,23 @@ class TelegramClient:
                     logger.info(f"Resolved via reply-to agent for chat {chat_id}, agent {agent_id}")
                     resolved = True
         
-        # Fallback: only allow plain text if exactly ONE agent is waiting
+        # If not resolved and there are pending requests, require reply-to
         if not resolved:
             pending_agents = self.response_manager.get_pending_agent_ids(chat_id)
-            logger.info(f"Pending agents for chat {chat_id}: {pending_agents}")
-            if len(pending_agents) == 1:
-                # Single agent waiting - safe to route without reply-to
-                agent_id = pending_agents[0]
-                if self.response_manager.resolve(chat_id, text, agent_id):
-                    logger.info(f"Resolved for single pending agent {agent_id}")
-                    resolved = True
-            elif len(pending_agents) > 1:
-                # Multiple agents waiting - require reply-to
+            if pending_agents:
+                # Agents waiting but user didn't use reply-to - send instructions
                 await self.bot.send_message(
                     chat_id=chat_id,
                     text=(
-                        "⚠️ Multiple agents are waiting for your response.\n\n"
-                        "Please **reply to the specific message** you want to respond to "
-                        "(long-press the message → Reply)."
+                        "💬 To respond to your AI assistant, please **swipe the message** "
+                        "you want to reply to, then type your response.\n\n"
+                        "_This ensures your reply goes to the correct request._"
                     ),
                     parse_mode="Markdown",
                 )
-                logger.info(f"Rejected plain text: {len(pending_agents)} agents pending for chat {chat_id}")
-        
-        if not resolved:
-            logger.debug(f"No pending request for chat {chat_id}, message stored")
+                logger.info(f"Rejected plain text: require reply-to for chat {chat_id}")
+            else:
+                logger.debug(f"No pending request for chat {chat_id}, message stored")
     
     async def _handle_callback(self, update: Update, context) -> None:
         """
@@ -434,27 +426,22 @@ class TelegramClient:
                     logger.info(f"Resolved media via reply-to agent for chat {chat_id}, agent {agent_id}")
                     resolved = True
         
-        # Fallback: single agent waiting
+        # If not resolved and there are pending requests, require reply-to
         if not resolved:
             pending_agents = self.response_manager.get_pending_agent_ids(chat_id)
-            if len(pending_agents) == 1:
-                agent_id = pending_agents[0]
-                if self.response_manager.resolve(chat_id, reply_data, agent_id):
-                    logger.info(f"Resolved media for single pending agent {agent_id}")
-                    resolved = True
-            elif len(pending_agents) > 1:
+            if pending_agents:
                 await self.bot.send_message(
                     chat_id=chat_id,
                     text=(
-                        "⚠️ Multiple agents are waiting for your response.\n\n"
-                        "Please **reply to the specific message** you want to respond to "
-                        "(long-press the message → Reply)."
+                        "💬 To respond to your AI assistant, please **swipe the message** "
+                        "you want to reply to, then send your media.\n\n"
+                        "_This ensures your reply goes to the correct request._"
                     ),
                     parse_mode="Markdown",
                 )
-        
-        if not resolved:
-            logger.debug(f"No pending request for media from chat {chat_id}")
+                logger.info(f"Rejected plain media: require reply-to for chat {chat_id}")
+            else:
+                logger.debug(f"No pending request for media from chat {chat_id}")
     
     async def send_message(
         self,
