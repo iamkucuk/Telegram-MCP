@@ -16,15 +16,23 @@ Design Notes:
 
 import asyncio
 import logging
+import os
 import time
 import uuid
+from collections import deque
 from dataclasses import dataclass, field
 from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-# Default TTL for pending requests (1 hour)
-DEFAULT_REQUEST_TTL = 3600
+# Default TTL for pending requests (configurable via env, default 1 hour)
+DEFAULT_REQUEST_TTL = int(os.environ.get("TELEGRAM_REQUEST_TTL", "3600"))
+
+# Maximum pending requests per (chat_id, agent_id) pair
+MAX_PENDING_PER_KEY = int(os.environ.get("TELEGRAM_MAX_PENDING_PER_KEY", "10"))
+
+# Alert threshold for cleanup - logs error if more than this many cleaned
+CLEANUP_ALERT_THRESHOLD = int(os.environ.get("TELEGRAM_CLEANUP_ALERT_THRESHOLD", "10"))
 
 
 @dataclass
@@ -85,11 +93,12 @@ class ResponseManager:
                         Defaults to 3600 seconds (1 hour).
         """
         self._pending: dict[str, PendingRequest] = {}
-        self._chat_agent_pending: dict[tuple[int, str], list[str]] = {}
+        self._chat_agent_pending: dict[tuple[int, str], deque[str]] = {}  # Using deque for O(1) popleft
         self._message_to_agent: dict[tuple[int, int], str] = {}  # (chat_id, message_id) -> agent_id
         self._choices: dict[str, list[str]] = {}  # request_id -> choices for mapping
         self._default_timeout = default_timeout
         self._request_ttl = request_ttl
+        self._max_pending_per_key = MAX_PENDING_PER_KEY
     
     def store_choices(self, request_id: str, choices: list[str]) -> None:
         """Store choices for a request (used when polling for response)."""
@@ -168,9 +177,9 @@ class ResponseManager:
             # Valid request
             valid_ids.append(request_id)
         
-        # Update the queue with only valid entries
+        # Update the queue with only valid entries (as deque)
         if valid_ids:
-            self._chat_agent_pending[key] = valid_ids
+            self._chat_agent_pending[key] = deque(valid_ids)
         elif key in self._chat_agent_pending:
             del self._chat_agent_pending[key]
         
@@ -195,10 +204,21 @@ class ResponseManager:
             Tuple of (request_id, future) where:
                 - request_id: Unique ID to track this request
                 - future: Asyncio Future that will contain the reply
+                
+        Raises:
+            RuntimeError: If max pending requests limit is reached for this chat/agent
         """
         # Recovery: clean up stale entries for this key before adding new
         key = (chat_id, agent_id)
         self._cleanup_stale_for_key(key)
+        
+        # Check max pending limit AFTER cleanup
+        if key in self._chat_agent_pending:
+            if len(self._chat_agent_pending[key]) >= self._max_pending_per_key:
+                raise RuntimeError(
+                    f"Maximum {self._max_pending_per_key} pending requests per chat/agent. "
+                    "Please wait for existing requests to complete."
+                )
         
         request_id = str(uuid.uuid4())
         loop = asyncio.get_running_loop()
@@ -214,7 +234,7 @@ class ResponseManager:
         self._pending[request_id] = pending
         
         if key not in self._chat_agent_pending:
-            self._chat_agent_pending[key] = []
+            self._chat_agent_pending[key] = deque()
         self._chat_agent_pending[key].append(request_id)
         
         return request_id, future
@@ -308,7 +328,7 @@ class ResponseManager:
         # Recovery Case 1: Orphaned entry (in queue but not in _pending dict)
         if request_id not in self._pending:
             logger.warning(f"Recovery: orphaned request_id {request_id}, removing from queue")
-            self._chat_agent_pending[key].pop(0)
+            self._chat_agent_pending[key].popleft()
             if not self._chat_agent_pending[key]:
                 del self._chat_agent_pending[key]
             return self.resolve(chat_id, reply_text, agent_id, _retry_count + 1)
@@ -453,10 +473,19 @@ class ResponseManager:
         # Also clean up orphaned entries in _chat_agent_pending
         orphaned_count = self._cleanup_orphaned_entries()
         
-        if expired_ids or orphaned_count:
+        total_cleaned = len(expired_ids) + orphaned_count
+        
+        if total_cleaned > 0:
             logger.info(f"Cleanup: {len(expired_ids)} expired, {orphaned_count} orphaned entries removed")
         
-        return len(expired_ids) + orphaned_count
+        # Alert if cleanup count exceeds threshold - indicates potential issue
+        if total_cleaned > CLEANUP_ALERT_THRESHOLD:
+            logger.error(
+                f"HIGH CLEANUP COUNT: {total_cleaned} requests cleaned in one cycle. "
+                "This may indicate a problem with clients, connectivity, or configuration."
+            )
+        
+        return total_cleaned
     
     def _cleanup_orphaned_entries(self) -> int:
         """

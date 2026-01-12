@@ -35,7 +35,7 @@ When done: interact("Done! What's next?", wait_for_reply=True)
 
 
 async def _poll_for_reply(client: httpx.AsyncClient, request_id: str) -> dict:
-    """Poll the server until we get a reply."""
+    """Poll the server until we get a reply, or until request expires/cancels."""
     while True:
         response = await client.get(
             f"{SERVER_URL}/api/poll",
@@ -47,10 +47,26 @@ async def _poll_for_reply(client: httpx.AsyncClient, request_id: str) -> dict:
             raise RuntimeError(f"Poll error: {response.text}")
         
         data = response.json()
+        status = data.get("status")
         
-        if data.get("status") == "completed":
+        if status == "completed":
             return data.get("reply", {})
         
+        if status == "expired":
+            raise TimeoutError(data.get("message", "Request expired"))
+        
+        if status == "cancelled":
+            raise RuntimeError(data.get("message", "Request was cancelled"))
+        
+        if status == "pending":
+            await asyncio.sleep(POLL_INTERVAL)
+            continue
+        
+        # Unknown status - treat as error
+        if "error" in data:
+            raise RuntimeError(data["error"])
+        
+        # Fallback: unknown status, keep polling
         await asyncio.sleep(POLL_INTERVAL)
 
 

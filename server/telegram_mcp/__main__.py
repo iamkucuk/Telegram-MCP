@@ -333,7 +333,23 @@ async def api_poll(request):
             reply = _map_choice_index(raw_reply, choices)
             base_context.response_manager._cleanup(request_id)
             return JSONResponse({"status": "completed", "reply": reply})
+        except asyncio.TimeoutError as e:
+            # Request expired via TTL - clean up and return friendly status
+            base_context.response_manager._cleanup(request_id)
+            return JSONResponse({
+                "status": "expired",
+                "message": str(e) or "Request expired"
+            })
+        except asyncio.CancelledError as e:
+            # Request was cancelled - clean up and return friendly status
+            base_context.response_manager._cleanup(request_id)
+            return JSONResponse({
+                "status": "cancelled",
+                "message": str(e) or "Request cancelled"
+            })
         except Exception as e:
+            # Unexpected error
+            base_context.response_manager._cleanup(request_id)
             return JSONResponse({"error": str(e)}, status_code=500)
     
     # Wait a bit for a response (30s max, proxy-friendly)
@@ -347,10 +363,6 @@ async def api_poll(request):
     except asyncio.TimeoutError:
         # Still pending, client should poll again
         return JSONResponse({"status": "pending"})
-    except asyncio.CancelledError:
-        return JSONResponse({"status": "pending"})
-    except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=500)
 
 
 async def api_messages(request):
