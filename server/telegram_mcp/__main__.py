@@ -248,6 +248,12 @@ async def api_interact(request):
             sent_message_id, request_id, resolved_choices = await send_message(
                 ctx, message, choices, wait_for_reply
             )
+    except RuntimeError as e:
+        error_msg = str(e)
+        if "Maximum" in error_msg and "pending requests" in error_msg:
+            # Max pending limit reached - return 429 Too Many Requests
+            return JSONResponse({"error": error_msg}, status_code=429)
+        return JSONResponse({"error": error_msg}, status_code=500)
     except Exception as e:
         return JSONResponse({"error": str(e)}, status_code=500)
     finally:
