@@ -58,6 +58,8 @@ interact(media_type="document", media_path="/path/to/report.pdf")
 
 **Important**: After receiving a user reply, always send an acknowledgement immediately!
 
+**User Reply Requirement**: When responding to `wait_for_reply` messages, users must **swipe the message** in Telegram to reply. This ensures replies go to the correct request, especially when multiple agents are active.
+
 **Parameters:**
 - `message`: Text to send (optional if sending media)
 - `wait_for_reply`: Block until user replies (default: False)

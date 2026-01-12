@@ -83,6 +83,8 @@ send_media("document", "https://example.com/report.pdf", "Here's the report")
 
 **Important**: After receiving a user reply, always send an acknowledgement immediately so the user knows their input was received!
 
+**User Reply Requirement**: Users must **swipe the message** in Telegram to reply. This ensures replies are routed to the correct request when multiple agents are active.
+
 ## Architecture
 
 ```
