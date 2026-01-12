@@ -249,14 +249,20 @@ class TelegramClient:
             reply_to_message_id=reply_to,
         )
         
-        # Try reply-to-message routing first (most accurate)
+        # Try reply-to-message routing first (most accurate - routes to specific request)
         resolved = False
         if reply_to:
-            agent_id = self.response_manager.get_agent_for_message(chat_id, reply_to)
-            logger.info(f"Reply-to routing: reply_to={reply_to}, agent_id={agent_id}")
-            if agent_id and self.response_manager.resolve(chat_id, text, agent_id):
-                logger.info(f"Resolved via reply-to for chat {chat_id}, agent {agent_id}")
+            # Use resolve_by_message_id for precision routing
+            if self.response_manager.resolve_by_message_id(chat_id, reply_to, text):
+                logger.info(f"Resolved via reply-to for chat {chat_id}, message {reply_to}")
                 resolved = True
+            else:
+                # Fallback: try agent-based routing for the message
+                agent_id = self.response_manager.get_agent_for_message(chat_id, reply_to)
+                logger.info(f"Reply-to routing fallback: reply_to={reply_to}, agent_id={agent_id}")
+                if agent_id and self.response_manager.resolve(chat_id, text, agent_id):
+                    logger.info(f"Resolved via reply-to agent for chat {chat_id}, agent {agent_id}")
+                    resolved = True
         
         # Fallback: only allow plain text if exactly ONE agent is waiting
         if not resolved:
@@ -416,12 +422,17 @@ class TelegramClient:
         # Try to resolve to a pending request
         resolved = False
         
-        # Try reply-to-message routing first
+        # Try reply-to-message routing first (most accurate)
         if reply_to:
-            agent_id = self.response_manager.get_agent_for_message(chat_id, reply_to)
-            if agent_id and self.response_manager.resolve(chat_id, reply_data, agent_id):
-                logger.info(f"Resolved media via reply-to for chat {chat_id}, agent {agent_id}")
+            if self.response_manager.resolve_by_message_id(chat_id, reply_to, reply_data):
+                logger.info(f"Resolved media via reply-to for chat {chat_id}, message {reply_to}")
                 resolved = True
+            else:
+                # Fallback: agent-based routing
+                agent_id = self.response_manager.get_agent_for_message(chat_id, reply_to)
+                if agent_id and self.response_manager.resolve(chat_id, reply_data, agent_id):
+                    logger.info(f"Resolved media via reply-to agent for chat {chat_id}, agent {agent_id}")
+                    resolved = True
         
         # Fallback: single agent waiting
         if not resolved:

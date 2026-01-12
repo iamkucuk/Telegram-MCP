@@ -94,7 +94,7 @@ class ResponseManager:
         """
         self._pending: dict[str, PendingRequest] = {}
         self._chat_agent_pending: dict[tuple[int, str], deque[str]] = {}  # Using deque for O(1) popleft
-        self._message_to_agent: dict[tuple[int, int], str] = {}  # (chat_id, message_id) -> agent_id
+        self._message_to_agent: dict[tuple[int, int], str] = {}  # (chat_id, message_id) -> request_id
         self._choices: dict[str, list[str]] = {}  # request_id -> choices for mapping
         self._default_timeout = default_timeout
         self._request_ttl = request_ttl
@@ -254,11 +254,61 @@ class ResponseManager:
             pending = self._pending[request_id]
             pending.message_id = message_id
             # Store mapping for reply-to routing
-            self._message_to_agent[(pending.chat_id, message_id)] = pending.agent_id
+            self._message_to_agent[(pending.chat_id, message_id)] = request_id
     
     def get_agent_for_message(self, chat_id: int, message_id: int) -> str | None:
         """Get the agent_id that sent a specific message."""
-        return self._message_to_agent.get((chat_id, message_id))
+        request_id = self._message_to_agent.get((chat_id, message_id))
+        if request_id and request_id in self._pending:
+            return self._pending[request_id].agent_id
+        return None
+    
+    def resolve_by_message_id(self, chat_id: int, message_id: int, reply_text: str) -> bool:
+        """
+        Resolve the pending request that owns a specific message_id.
+        
+        This is the most accurate routing: replies go directly to the request
+        that sent the original message, not just any request from that agent.
+        
+        Args:
+            chat_id: The Telegram chat ID
+            message_id: The message ID the user replied to
+            reply_text: The text of the user's reply
+            
+        Returns:
+            True if a pending request was resolved, False if none found
+        """
+        request_id = self._message_to_agent.get((chat_id, message_id))
+        if not request_id:
+            return False
+        
+        if request_id not in self._pending:
+            # Orphaned entry - clean it up
+            del self._message_to_agent[(chat_id, message_id)]
+            return False
+        
+        pending = self._pending[request_id]
+        
+        # Check if request is expired
+        if (time.time() - pending.created_at) > self._request_ttl:
+            logger.warning(f"resolve_by_message_id: request {request_id} expired")
+            if not pending.future.done():
+                pending.future.set_exception(
+                    asyncio.TimeoutError(f"Request expired after {self._request_ttl}s TTL")
+                )
+            self._cleanup(request_id)
+            return False
+        
+        # Check if already resolved
+        if pending.future.done():
+            logger.warning(f"resolve_by_message_id: request {request_id} already done")
+            self._cleanup(request_id)
+            return False
+        
+        # Resolve it!
+        pending.future.set_result(reply_text)
+        logger.info(f"Resolved by message_id: chat={chat_id}, msg={message_id}, request={request_id[:8]}...")
+        return True
     
 
     async def wait_for_response(
