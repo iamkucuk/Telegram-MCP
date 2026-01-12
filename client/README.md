@@ -23,7 +23,7 @@ Add to your MCP client config (e.g., Antigravity, Claude Desktop):
 }
 ```
 
-**Get your chat ID:** Message [@userinfobot](https://t.me/userinfobot) on Telegram.
+**Get your chat ID:** Message [@agent_comm_mcp_bot](https://t.me/agent_comm_mcp_bot) on Telegram and send `/start`.
 
 That's it! No bot token needed - the client connects to our hosted server.
 
