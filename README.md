@@ -60,17 +60,19 @@ docker-compose up -d
 ## Examples
 
 ```python
-# Send a message
+# Send a status update
 interact("Working on your task...")
 
-# Ask a question and wait for answer
+# Ask a question and acknowledge the response
 result = interact("What should I do next?", wait_for_reply=True)
-print(result["reply"])
+interact(f"Got it! Working on: {result['reply']}")  # Always acknowledge!
+# ... then do the actual work
 
-# Yes/No confirmation with buttons
+# Yes/No confirmation with acknowledgement
 result = interact("Delete the file?", choices=["Yes", "No"], wait_for_reply=True)
 if result["reply"] == "Yes":
-    # delete the file
+    interact("Deleting now...")  # Acknowledge before action!
+    # ... perform deletion
 
 # Send an image
 send_media("photo", "https://example.com/image.jpg", "Look at this!")
@@ -78,6 +80,8 @@ send_media("photo", "https://example.com/image.jpg", "Look at this!")
 # Send a document
 send_media("document", "https://example.com/report.pdf", "Here's the report")
 ```
+
+**Important**: After receiving a user reply, always send an acknowledgement immediately so the user knows their input was received!
 
 ## Architecture
 

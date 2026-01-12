@@ -34,15 +34,17 @@ That's it! No bot token needed - the client connects to our hosted server.
 Send a message or media to the user via Telegram.
 
 ```python
-# Simple text message
+# Simple status update
 interact(message="Working on it...")
 
-# Wait for reply
+# Wait for reply and acknowledge
 result = interact(message="What's next?", wait_for_reply=True)
-print(result["reply"])
+interact(f"Got it! Working on: {result['reply']}")  # Always acknowledge!
 
-# Yes/No buttons
+# Yes/No buttons with acknowledgement
 result = interact(message="Delete?", choices=["Yes", "No"], wait_for_reply=True)
+if result["reply"] == "Yes":
+    interact("Deleting now...")  # Acknowledge before action!
 
 # Send a photo from URL
 interact(message="Here's the result:", media_type="photo", media_url="https://...")
@@ -53,6 +55,8 @@ interact(message="Generated image:", media_type="photo", media_path="/path/to/im
 # Send a document
 interact(media_type="document", media_path="/path/to/report.pdf")
 ```
+
+**Important**: After receiving a user reply, always send an acknowledgement immediately!
 
 **Parameters:**
 - `message`: Text to send (optional if sending media)
