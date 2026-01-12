@@ -10,13 +10,21 @@ Design Notes:
     - Uses asyncio.Future for non-blocking wait
     - Request IDs are UUIDs to avoid collisions
     - Supports timeout to prevent indefinite blocking
+    - TTL-based expiration prevents orphaned requests from accumulating
     - Thread-safe via asyncio single-threaded event loop
 """
 
 import asyncio
+import logging
+import time
 import uuid
 from dataclasses import dataclass, field
 from typing import Optional
+
+logger = logging.getLogger(__name__)
+
+# Default TTL for pending requests (1 hour)
+DEFAULT_REQUEST_TTL = 3600
 
 
 @dataclass
@@ -30,12 +38,14 @@ class PendingRequest:
         agent_id: Identifier for the agent making the request
         future: Asyncio Future that will be resolved with the reply
         message_id: Telegram message ID of the sent question (for reply detection)
+        created_at: Unix timestamp when the request was created (for TTL expiration)
     """
     request_id: str
     chat_id: int
     agent_id: str
     future: asyncio.Future
     message_id: Optional[int] = None
+    created_at: float = field(default_factory=time.time)
 
 
 class ResponseManager:
@@ -63,19 +73,23 @@ class ResponseManager:
         manager.resolve(chat_id, "user's reply text")
     """
     
-    def __init__(self, default_timeout: float = 300.0):
+    def __init__(self, default_timeout: float = 300.0, request_ttl: float = DEFAULT_REQUEST_TTL):
         """
         Initialize the ResponseManager.
         
         Args:
             default_timeout: Default timeout in seconds for waiting on replies.
                             Defaults to 300 seconds (5 minutes).
+            request_ttl: Time-to-live for pending requests in seconds.
+                        Requests older than this are automatically expired.
+                        Defaults to 3600 seconds (1 hour).
         """
         self._pending: dict[str, PendingRequest] = {}
         self._chat_agent_pending: dict[tuple[int, str], list[str]] = {}
         self._message_to_agent: dict[tuple[int, int], str] = {}  # (chat_id, message_id) -> agent_id
         self._choices: dict[str, list[str]] = {}  # request_id -> choices for mapping
         self._default_timeout = default_timeout
+        self._request_ttl = request_ttl
     
     def store_choices(self, request_id: str, choices: list[str]) -> None:
         """Store choices for a request (used when polling for response)."""
@@ -87,14 +101,91 @@ class ResponseManager:
         return self._choices.get(request_id)
     
     def get_pending(self, request_id: str) -> PendingRequest | None:
-        """Get a pending request by ID."""
-        return self._pending.get(request_id)
+        """
+        Get a pending request by ID.
+        
+        Also checks for expiration and cleans up if expired.
+        """
+        pending = self._pending.get(request_id)
+        if pending is None:
+            return None
+        
+        # Recovery: check if expired
+        if self.is_expired(request_id):
+            logger.warning(f"get_pending() found expired request {request_id}, cleaning up")
+            if not pending.future.done():
+                pending.future.set_exception(
+                    asyncio.TimeoutError(f"Request expired after {self._request_ttl}s TTL")
+                )
+            self._cleanup(request_id)
+            return None
+        
+        return pending
+    
+    def _cleanup_stale_for_key(self, key: tuple[int, str]) -> int:
+        """
+        Clean up stale entries for a specific (chat_id, agent_id) key.
+        
+        This is a recovery mechanism that runs before adding new pending requests.
+        
+        Returns:
+            Number of stale entries cleaned
+        """
+        if key not in self._chat_agent_pending:
+            return 0
+        
+        cleaned = 0
+        request_ids = self._chat_agent_pending[key]
+        valid_ids = []
+        
+        for request_id in request_ids:
+            pending = self._pending.get(request_id)
+            
+            # Case 1: Orphaned - in queue but not in _pending dict
+            if pending is None:
+                logger.warning(f"Recovery: orphaned request_id {request_id} for key {key}")
+                cleaned += 1
+                continue
+            
+            # Case 2: Expired - older than TTL
+            if (time.time() - pending.created_at) > self._request_ttl:
+                logger.warning(f"Recovery: expired request_id {request_id} for key {key}")
+                if not pending.future.done():
+                    pending.future.set_exception(
+                        asyncio.TimeoutError(f"Request expired after {self._request_ttl}s TTL")
+                    )
+                del self._pending[request_id]
+                cleaned += 1
+                continue
+            
+            # Case 3: Future already done but not cleaned up
+            if pending.future.done():
+                logger.warning(f"Recovery: completed but not cleaned request_id {request_id}")
+                del self._pending[request_id]
+                cleaned += 1
+                continue
+            
+            # Valid request
+            valid_ids.append(request_id)
+        
+        # Update the queue with only valid entries
+        if valid_ids:
+            self._chat_agent_pending[key] = valid_ids
+        elif key in self._chat_agent_pending:
+            del self._chat_agent_pending[key]
+        
+        if cleaned > 0:
+            logger.info(f"Recovery: cleaned {cleaned} stale entries for key {key}")
+        
+        return cleaned
     
     async def create_pending(
         self, chat_id: int, agent_id: str = "default"
     ) -> tuple[str, asyncio.Future]:
         """
         Create a new pending request for a chat and agent.
+        
+        Also performs recovery by cleaning up any stale entries for this chat/agent.
         
         Args:
             chat_id: The Telegram chat ID where the question will be sent
@@ -105,6 +196,10 @@ class ResponseManager:
                 - request_id: Unique ID to track this request
                 - future: Asyncio Future that will contain the reply
         """
+        # Recovery: clean up stale entries for this key before adding new
+        key = (chat_id, agent_id)
+        self._cleanup_stale_for_key(key)
+        
         request_id = str(uuid.uuid4())
         loop = asyncio.get_running_loop()
         future: asyncio.Future = loop.create_future()
@@ -118,7 +213,6 @@ class ResponseManager:
         
         self._pending[request_id] = pending
         
-        key = (chat_id, agent_id)
         if key not in self._chat_agent_pending:
             self._chat_agent_pending[key] = []
         self._chat_agent_pending[key].append(request_id)
@@ -182,37 +276,64 @@ class ResponseManager:
         finally:
             self._cleanup(request_id)
     
-    def resolve(self, chat_id: int, reply_text: str, agent_id: str = "default") -> bool:
+    def resolve(self, chat_id: int, reply_text: str, agent_id: str = "default", _retry_count: int = 0) -> bool:
         """
         Resolve the oldest pending request for a chat and agent with a reply.
         
         Uses FIFO ordering: the oldest pending request for this chat/agent gets resolved.
         
+        Self-healing: automatically cleans up stale, expired, or completed entries
+        and retries to find a valid pending request.
+        
         Args:
             chat_id: The Telegram chat ID the reply came from
             reply_text: The text of the user's reply
             agent_id: The agent ID to resolve for
+            _retry_count: Internal counter to prevent infinite loops (max 10 retries)
             
         Returns:
             True if a pending request was resolved, False if none found
         """
+        # Prevent infinite loops in case of severe corruption
+        if _retry_count >= 10:
+            logger.error(f"resolve() max retries reached for chat_id={chat_id}, agent_id={agent_id}")
+            return False
+        
         key = (chat_id, agent_id)
         if key not in self._chat_agent_pending or not self._chat_agent_pending[key]:
             return False
         
         request_id = self._chat_agent_pending[key][0]
         
+        # Recovery Case 1: Orphaned entry (in queue but not in _pending dict)
         if request_id not in self._pending:
+            logger.warning(f"Recovery: orphaned request_id {request_id}, removing from queue")
             self._chat_agent_pending[key].pop(0)
-            return self.resolve(chat_id, reply_text, agent_id)
+            if not self._chat_agent_pending[key]:
+                del self._chat_agent_pending[key]
+            return self.resolve(chat_id, reply_text, agent_id, _retry_count + 1)
         
         pending = self._pending[request_id]
         
-        if not pending.future.done():
-            pending.future.set_result(reply_text)
-            return True
+        # Recovery Case 2: Expired request
+        if (time.time() - pending.created_at) > self._request_ttl:
+            logger.warning(f"Recovery: expired request_id {request_id}, cleaning up")
+            if not pending.future.done():
+                pending.future.set_exception(
+                    asyncio.TimeoutError(f"Request expired after {self._request_ttl}s TTL")
+                )
+            self._cleanup(request_id)
+            return self.resolve(chat_id, reply_text, agent_id, _retry_count + 1)
         
-        return False
+        # Recovery Case 3: Future already done (cleanup wasn't called)
+        if pending.future.done():
+            logger.warning(f"Recovery: future already done for request_id={request_id}, cleaning up")
+            self._cleanup(request_id)
+            return self.resolve(chat_id, reply_text, agent_id, _retry_count + 1)
+        
+        # Normal case: resolve the request
+        pending.future.set_result(reply_text)
+        return True
     
     def cancel(self, request_id: str, reason: str = "Cancelled") -> bool:
         """
@@ -252,18 +373,133 @@ class ResponseManager:
                 if not self._chat_agent_pending[key]:
                     del self._chat_agent_pending[key]
     
+    def _has_valid_pending(self, key: tuple[int, str]) -> bool:
+        """
+        Check if a (chat_id, agent_id) key has any valid pending requests.
+        
+        A request is valid if it exists in _pending, is not expired, and future is not done.
+        """
+        if key not in self._chat_agent_pending:
+            return False
+        
+        for request_id in self._chat_agent_pending[key]:
+            pending = self._pending.get(request_id)
+            if pending is None:
+                continue  # Orphaned
+            if (time.time() - pending.created_at) > self._request_ttl:
+                continue  # Expired
+            if pending.future.done():
+                continue  # Already completed
+            return True  # Found a valid one
+        
+        return False
+    
     def has_pending(self, chat_id: int, agent_id: str = "default") -> bool:
-        """Check if a chat/agent has any pending requests."""
+        """
+        Check if a chat/agent has any valid pending requests.
+        
+        Filters out orphaned, expired, and completed entries.
+        """
         key = (chat_id, agent_id)
-        return key in self._chat_agent_pending and len(self._chat_agent_pending[key]) > 0
+        return self._has_valid_pending(key)
     
     def get_pending_agent_ids(self, chat_id: int) -> list[str]:
-        """Get all agent IDs with pending requests for a chat."""
+        """
+        Get all agent IDs with valid pending requests for a chat.
+        
+        Filters out agents with only orphaned, expired, or completed entries.
+        """
         return [
             agent_id for (cid, agent_id) in self._chat_agent_pending.keys()
-            if cid == chat_id and self._chat_agent_pending[(cid, agent_id)]
+            if cid == chat_id and self._has_valid_pending((cid, agent_id))
         ]
     
     def pending_count(self) -> int:
         """Get total number of pending requests across all chats."""
         return len(self._pending)
+    
+    def is_expired(self, request_id: str) -> bool:
+        """Check if a pending request has exceeded its TTL."""
+        pending = self._pending.get(request_id)
+        if pending is None:
+            return True
+        return (time.time() - pending.created_at) > self._request_ttl
+    
+    def cleanup_expired(self) -> int:
+        """
+        Remove all expired pending requests.
+        
+        This should be called periodically to prevent orphaned requests
+        from accumulating. Expired requests have their futures cancelled.
+        
+        Returns:
+            Number of requests that were cleaned up
+        """
+        now = time.time()
+        expired_ids = [
+            req_id for req_id, pending in self._pending.items()
+            if (now - pending.created_at) > self._request_ttl
+        ]
+        
+        for request_id in expired_ids:
+            pending = self._pending.get(request_id)
+            if pending and not pending.future.done():
+                pending.future.set_exception(
+                    asyncio.TimeoutError(f"Request expired after {self._request_ttl}s TTL")
+                )
+            self._cleanup(request_id)
+            logger.warning(f"Expired pending request: {request_id}")
+        
+        # Also clean up orphaned entries in _chat_agent_pending
+        orphaned_count = self._cleanup_orphaned_entries()
+        
+        if expired_ids or orphaned_count:
+            logger.info(f"Cleanup: {len(expired_ids)} expired, {orphaned_count} orphaned entries removed")
+        
+        return len(expired_ids) + orphaned_count
+    
+    def _cleanup_orphaned_entries(self) -> int:
+        """
+        Clean up orphaned entries in _chat_agent_pending.
+        
+        These are request_ids that exist in _chat_agent_pending but not in _pending.
+        This can happen if cleanup wasn't called properly.
+        
+        Returns:
+            Number of orphaned entries removed
+        """
+        orphaned_count = 0
+        
+        for key in list(self._chat_agent_pending.keys()):
+            request_ids = self._chat_agent_pending[key]
+            valid_ids = [rid for rid in request_ids if rid in self._pending]
+            removed = len(request_ids) - len(valid_ids)
+            
+            if removed > 0:
+                orphaned_count += removed
+                if valid_ids:
+                    self._chat_agent_pending[key] = valid_ids
+                else:
+                    del self._chat_agent_pending[key]
+        
+        # Clean up orphaned message mappings
+        orphaned_messages = [
+            key for key in self._message_to_agent.keys() 
+            if not any(
+                p.message_id == key[1] and p.chat_id == key[0] 
+                for p in self._pending.values()
+            )
+        ]
+        for key in orphaned_messages:
+            del self._message_to_agent[key]
+        
+        # Clean up orphaned choices
+        orphaned_choices = [
+            req_id for req_id in self._choices.keys() 
+            if req_id not in self._pending
+        ]
+        for req_id in orphaned_choices:
+            del self._choices[req_id]
+        
+        return orphaned_count
+

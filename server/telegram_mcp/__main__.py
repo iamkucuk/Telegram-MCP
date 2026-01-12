@@ -78,15 +78,42 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
 async def health_check(request):
     """Health check endpoint for monitoring."""
+    # Get pending request count for all clients
+    manager = get_manager()
+    pending_count = 0
+    for context in manager._clients.values():
+        pending_count += context.response_manager.pending_count()
+    
     return JSONResponse({
         "status": "healthy",
         "service": "telegram-mcp-server",
+        "pending_requests": pending_count,
     })
 
 
 async def stats_endpoint(request):
     """Analytics stats endpoint."""
     return JSONResponse(get_analytics().get_stats())
+
+
+async def debug_cleanup(request):
+    """
+    Manually trigger cleanup of expired pending requests.
+    Useful for debugging and maintenance.
+    
+    GET /debug/cleanup
+    """
+    manager = get_manager()
+    total_cleaned = 0
+    
+    for context in manager._clients.values():
+        cleaned = context.response_manager.cleanup_expired()
+        total_cleaned += cleaned
+    
+    return JSONResponse({
+        "cleaned": total_cleaned,
+        "status": "ok",
+    })
 
 
 # ============================================================================
@@ -451,6 +478,7 @@ Environment Variables:
                 Route("/", landing_page),
                 Route("/health", health_check),
                 Route("/stats", stats_endpoint),
+                Route("/debug/cleanup", debug_cleanup, methods=["GET", "POST"]),
                 # REST API for thin stdio client
                 Route("/api/interact", api_interact, methods=["POST"]),
                 Route("/api/poll", api_poll, methods=["GET"]),

@@ -39,17 +39,24 @@ _current_task_id: ContextVar[int | None] = ContextVar("current_task_id", default
 _stdio_context: ClientContext | None = None
 
 
+# How often to run cleanup (5 minutes)
+CLEANUP_INTERVAL = 300
+
+
 class TelegramClientManager:
     """
     Manages multiple TelegramClient instances for multi-tenant support.
     
     Each unique bot token gets its own client instance that is lazily
     initialized and cached for reuse across requests.
+    
+    Includes automatic cleanup of expired pending requests.
     """
     
     def __init__(self):
         self._clients: dict[str, ClientContext] = {}
         self._lock = asyncio.Lock()
+        self._cleanup_task: asyncio.Task | None = None
     
     async def get_or_create_client(self, token: str) -> ClientContext:
         """
@@ -91,8 +98,45 @@ class TelegramClientManager:
             
             return context
     
+    def start_cleanup_task(self) -> None:
+        """Start the periodic cleanup task."""
+        if self._cleanup_task is None or self._cleanup_task.done():
+            self._cleanup_task = asyncio.create_task(
+                self._cleanup_loop(),
+                name="response_cleanup"
+            )
+            logger.info("Started periodic cleanup task")
+    
+    async def _cleanup_loop(self) -> None:
+        """Periodically clean up expired pending requests."""
+        while True:
+            try:
+                await asyncio.sleep(CLEANUP_INTERVAL)
+                
+                # Run cleanup for all clients
+                for context in self._clients.values():
+                    try:
+                        context.response_manager.cleanup_expired()
+                    except Exception as e:
+                        logger.error(f"Cleanup error: {e}")
+                        
+            except asyncio.CancelledError:
+                logger.info("Cleanup task cancelled")
+                break
+            except Exception as e:
+                logger.error(f"Unexpected error in cleanup loop: {e}")
+    
     async def shutdown_all(self) -> None:
-        """Stop all managed clients."""
+        """Stop all managed clients and cleanup task."""
+        # Cancel cleanup task first
+        if self._cleanup_task and not self._cleanup_task.done():
+            self._cleanup_task.cancel()
+            try:
+                await self._cleanup_task
+            except asyncio.CancelledError:
+                pass
+            self._cleanup_task = None
+        
         async with self._lock:
             for token, context in self._clients.items():
                 try:
@@ -132,6 +176,9 @@ async def init_manager() -> None:
         logger.info("Starting shared bot from TELEGRAM_BOT_TOKEN...")
         await _manager.get_or_create_client(shared_token)
         logger.info("Shared bot started and polling")
+    
+    # Start periodic cleanup task
+    _manager.start_cleanup_task()
 
 
 async def shutdown_manager() -> None:
