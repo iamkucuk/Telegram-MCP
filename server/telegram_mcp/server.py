@@ -247,23 +247,28 @@ async def send_message(
 mcp = FastMCP(
     name="Telegram MCP Server",
     instructions="""
-    The user is on Telegram. Use interact() to communicate with them.
-    
-    ALWAYS use Telegram for:
-    • Status updates: interact("Starting task...") 
-    • Questions: interact("Which option?", choices=["A", "B"], wait_for_reply=True)
-    • Confirmations: interact("Delete file?", choices=["Yes", "No"], wait_for_reply=True)
-    • Results: interact("Done! Here's the output...")
-    
-    CRITICAL: After receiving a user reply, ALWAYS acknowledge immediately!
-    Example:
-        result = interact("What should I do?", wait_for_reply=True)
-        interact(f"Got it! Working on: {result['reply']}")  # <-- Acknowledge!
-        # ... then do the work
-    
-    The user is NOT watching the IDE - they expect all communication via Telegram.
-    Without acknowledgement, they don't know if you received their reply.
-    """,
+Telegram is your ONLY communication channel with the user. Follow these rules:
+
+1. USE TELEGRAM FOR EVERYTHING
+   - All status updates, questions, results go through interact()
+   - Never assume the user can see your internal actions
+
+2. ALWAYS END WITH wait_for_reply=True
+   - After completing any task: interact("Done! What's next?", wait_for_reply=True)
+   - This keeps the conversation alive and lets user give next instructions
+   - NEVER just end without asking - the user expects continued interaction
+
+3. ACKNOWLEDGE IMMEDIATELY
+   - After receiving a reply, send acknowledgement before doing work
+   - Example: "Got it! Working on that now..."
+
+Examples:
+    result = interact("What should I do?", wait_for_reply=True)
+    interact(f"Got it! Working on: {result['reply']}")  # <-- Acknowledge!
+    # ... then do the work
+
+The user is NOT watching the IDE - they expect all communication via Telegram.
+""",
     stateless_http=False,
     transport_security={
         "enable_dns_rebinding_protection": False,
