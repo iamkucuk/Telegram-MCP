@@ -33,34 +33,11 @@ That's it! No bot token needed - the client connects to our hosted server.
 
 Send a message or media to the user via Telegram.
 
-```python
-# Simple status update
-interact(message="Working on it...")
+**Required Parameters:**
+- `project_name`: Project/repository name (e.g., "my-project") - shown in message header
+- `session_name`: Current task/session context (e.g., "Fix login bug") - shown in message header
 
-# Wait for reply and acknowledge
-result = interact(message="What's next?", wait_for_reply=True)
-interact(f"Got it! Working on: {result['reply']}")  # Always acknowledge!
-
-# Yes/No buttons with acknowledgement
-result = interact(message="Delete?", choices=["Yes", "No"], wait_for_reply=True)
-if result["reply"] == "Yes":
-    interact("Deleting now...")  # Acknowledge before action!
-
-# Send a photo from URL
-interact(message="Here's the result:", media_type="photo", media_url="https://...")
-
-# Send a local file
-interact(message="Generated image:", media_type="photo", media_path="/path/to/image.png")
-
-# Send a document
-interact(media_type="document", media_path="/path/to/report.pdf")
-```
-
-**Important**: After receiving a user reply, always send an acknowledgement immediately!
-
-**User Reply Requirement**: When responding to `wait_for_reply` messages, users must **swipe the message** in Telegram to reply. This ensures replies go to the correct request, especially when multiple agents are active.
-
-**Parameters:**
+**Optional Parameters:**
 - `message`: Text to send (optional if sending media)
 - `wait_for_reply`: Block until user replies (default: False)
 - `choices`: Button labels for quick replies
@@ -68,7 +45,54 @@ interact(media_type="document", media_path="/path/to/report.pdf")
 - `media_url`: URL of remote media to send
 - `media_path`: Local file path to upload and send
 
-**Response format:**
+### Message Format
+
+Messages appear with a header showing context:
+
+```
+🤖 my-project • 📋 Fix login bug
+────────────────────
+Your message content here...
+
+⏳ Waiting for your reply...
+```
+
+### Examples
+
+```python
+# Simple status update
+interact("my-project", "Deploy", "Working on it...")
+
+# Wait for reply and acknowledge
+result = interact("my-project", "Code review", "What's next?", wait_for_reply=True)
+interact("my-project", "Code review", f"Got it! Working on: {result['reply']}")
+
+# Yes/No buttons with acknowledgement
+result = interact("my-project", "Cleanup", "Delete?", choices=["Yes", "No"], wait_for_reply=True)
+if result["reply"] == "Yes":
+    interact("my-project", "Cleanup", "Deleting now...")
+
+# Send a photo from URL
+interact("my-project", "Results", "Here's the result:", media_type="photo", media_url="https://...")
+
+# Send a local file
+interact("my-project", "Export", "Generated image:", media_type="photo", media_path="/path/to/image.png")
+
+# IMPORTANT: Always end with wait_for_reply to keep the loop alive!
+interact("my-project", "Complete", "Done! What's next?", wait_for_reply=True)
+```
+
+### Agent Guidelines
+
+1. **USE TELEGRAM FOR EVERYTHING** - All status updates, questions, results
+2. **ALWAYS END WITH `wait_for_reply=True`** - Never just end; keep the conversation alive
+3. **ACKNOWLEDGE IMMEDIATELY** - After receiving a reply, send acknowledgement before doing work
+4. **USE MEANINGFUL HEADERS** - `project_name` = repo name, `session_name` = current task
+
+**User Reply Requirement**: When responding to `wait_for_reply` messages, users must **swipe the message** in Telegram to reply. This ensures replies go to the correct request, especially when multiple agents are active.
+
+### Response format
+
 ```python
 # Text reply
 {"reply": "user's text message"}
