@@ -102,7 +102,7 @@
                             🤖</div>
                         <div class="bg-slate-800/80 rounded-2xl rounded-tl-md px-4 py-3 max-w-md">
                             <p class="text-slate-300"><span
-                                    class="text-telegram-light">[myapp:auth-refactor]</span><br>⚠️ <strong>Confirmation
+                                    class="text-telegram-light">🤖 myapp • 📋 auth-refactor</span><br>────────────────────<br>⚠️ <strong>Confirmation
                                     Required</strong><br><br>Delete 3 deprecated auth files?</p>
                             <div class="flex gap-2 mt-3">
                                 <span class="bg-green-600/20 text-green-400 px-3 py-1 rounded-lg text-xs">✅
@@ -122,7 +122,7 @@
                             🤖</div>
                         <div class="bg-slate-800/80 rounded-2xl rounded-tl-md px-4 py-3 max-w-md">
                             <p class="text-slate-300"><span
-                                    class="text-telegram-light">[myapp:auth-refactor]</span><br>✅ Done! Deleted 3 files
+                                    class="text-telegram-light">🤖 myapp • 📋 auth-refactor</span><br>────────────────────<br>✅ Done! Deleted 3 files
                                 and updated imports.</p>
                         </div>
                     </div>
@@ -146,7 +146,7 @@
                     <h3 class="text-xl font-semibold mb-2">Status Updates</h3>
                     <p class="text-slate-400">Send one-way notifications to keep the user informed of progress.</p>
                     <div class="mt-4 bg-slate-950/50 p-2 rounded text-xs font-mono text-telegram-light">
-                        interact("Indexing files...")</div>
+                        interact("my-app", "Task", "Indexing...")</div>
                 </div>
                 <div
                     class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
@@ -154,8 +154,8 @@
                     </div>
                     <h3 class="text-xl font-semibold mb-2">User Input</h3>
                     <p class="text-slate-400">Ask questions and wait for free-form replies before continuing.</p>
-                    <div class="mt-4 bg-slate-950/50 p-2 rounded text-xs font-mono text-telegram-light">interact("API
-                        key?", wait_for_reply=True)</div>
+                    <div class="mt-4 bg-slate-950/50 p-2 rounded text-xs font-mono text-telegram-light">interact("my-app", "Setup",
+                        "API key?", wait_for_reply=True)</div>
                 </div>
                 <div
                     class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
@@ -164,7 +164,7 @@
                     <h3 class="text-xl font-semibold mb-2">Smart Choices</h3>
                     <p class="text-slate-400">Present options as inline buttons for lightning-fast selection.</p>
                     <div class="mt-4 bg-slate-950/50 p-2 rounded text-xs font-mono text-telegram-light">
-                        interact("Deploy?", choices=["Yes", "No"])</div>
+                        interact("my-app", "Deploy", "Deploy?", choices=["Yes", "No"])</div>
                 </div>
                 <div
                     class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
@@ -173,7 +173,7 @@
                     <h3 class="text-xl font-semibold mb-2">Confirmations</h3>
                     <p class="text-slate-400">Add an extra layer of safety for destructive operations.</p>
                     <div class="mt-4 bg-slate-950/50 p-2 rounded text-xs font-mono text-telegram-light">
-                        interact("Delete?", choices=["Confirm", "Cancel"])</div>
+                        interact("my-app", "Cleanup", "Delete?", choices=["Confirm", "Cancel"])</div>
                 </div>
                 <div
                     class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
@@ -191,8 +191,8 @@
                     <h3 class="text-xl font-semibold mb-2">Agent Context</h3>
                     <p class="text-slate-400">Multiple sub-agents can chat with you in parallel without mixing replies.
                     </p>
-                    <span class="inline-block mt-4 text-xs bg-slate-700 text-slate-300 px-2 py-1 rounded">Routing:
-                        Agent-ID</span>
+                    <span class="inline-block mt-4 text-xs bg-slate-700 text-slate-300 px-2 py-1 rounded">Header:
+                        🤖 project • 📋 session</span>
                 </div>
                 <div
                     class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
@@ -201,7 +201,7 @@
                     <h3 class="text-xl font-semibold mb-2">Send Media</h3>
                     <p class="text-slate-400">Send photos, videos, documents from URL or local files to the user.</p>
                     <div class="mt-4 bg-slate-950/50 p-2 rounded text-xs font-mono text-telegram-light">
-                        interact(media_type="photo", media_url="...")</div>
+                        interact("my-app", "Results", media_type="photo", media_url="...")</div>
                 </div>
                 <div
                     class="feature-card bg-slate-800/50 border border-slate-700/50 rounded-2xl p-6 transition-all duration-300">
