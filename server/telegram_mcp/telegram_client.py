@@ -286,7 +286,10 @@ class TelegramClient:
         """
         Handle inline keyboard button presses.
         
-        Treats button callback data as a reply text and resolves pending requests.
+        Routes button clicks to the correct pending request using:
+        1. message_id-based routing (most accurate - the message that has the buttons)
+        2. agent_id from callback_data (embedded by sender)
+        3. FIFO fallback (legacy)
         """
         query = update.callback_query
         if not query:
@@ -297,47 +300,54 @@ class TelegramClient:
         
         await query.answer()
         
-        chat_id = query.message.chat_id if query.message else None
-        if chat_id is None:
-            logger.warning("Could not get chat_id from callback query")
+        if not query.message:
+            logger.warning("Could not get message from callback query")
             return
         
-        raw_callback_data = query.data or ""
-        logger.info(f"Processing callback: chat_id={chat_id}, raw_data={raw_callback_data}")
+        chat_id = query.message.chat_id
+        original_message_id = query.message.message_id  # The message that contained the buttons
         
-        # Parse agent_id from callback_data (format: "agent_id:actual_data")
-        # Use rsplit to handle agent_ids that contain colons (e.g., "myapp:task:yes")
+        raw_callback_data = query.data or ""
+        logger.info(f"Processing callback: chat_id={chat_id}, message_id={original_message_id}, raw_data={raw_callback_data}")
+        
+        # Parse callback_data (format: "agent_id:actual_data")
         if ":" in raw_callback_data:
-            agent_id, callback_data = raw_callback_data.rsplit(":", 1)
+            agent_id, callback_data = raw_callback_data.split(":", 1)
         else:
             agent_id = None
             callback_data = raw_callback_data
         
         self.message_store.add_incoming(
             chat_id=chat_id,
-            message_id=query.message.message_id if query.message else 0,
+            message_id=original_message_id,
             text=f"[Button: {callback_data}]",
         )
         
         resolved = False
         
-        # If agent_id was embedded in callback, route directly to that agent
-        if agent_id:
+        # Priority 1: Use message_id-based routing (most accurate)
+        # The button is attached to a specific message, so we route to that message's pending request
+        if self.response_manager.resolve_by_message_id(chat_id, original_message_id, callback_data):
+            logger.info(f"Resolved callback via message_id: chat={chat_id}, msg={original_message_id}")
+            resolved = True
+        
+        # Priority 2: Use agent_id from callback_data 
+        if not resolved and agent_id:
             if self.response_manager.resolve(chat_id, callback_data, agent_id):
-                logger.info(f"Resolved callback for chat {chat_id}, agent {agent_id}")
+                logger.info(f"Resolved callback via agent_id: chat={chat_id}, agent={agent_id}")
                 resolved = True
         
-        # Fallback: try all pending agents (FIFO)
+        # Priority 3: FIFO fallback (legacy, for messages without proper routing)
         if not resolved:
             pending_agents = self.response_manager.get_pending_agent_ids(chat_id)
             for aid in pending_agents:
                 if self.response_manager.resolve(chat_id, callback_data, aid):
-                    logger.info(f"Resolved callback via FIFO for chat {chat_id}, agent {aid}")
+                    logger.info(f"Resolved callback via FIFO: chat={chat_id}, agent={aid}")
                     resolved = True
                     break
         
         if not resolved:
-            logger.warning(f"No pending request found for chat {chat_id}")
+            logger.warning(f"No pending request found for callback: chat={chat_id}, msg={original_message_id}")
     
     async def _handle_media(self, update: Update, context) -> None:
         """

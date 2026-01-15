@@ -54,6 +54,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
         token = request.headers.get("X-Telegram-Token") or os.environ.get("TELEGRAM_BOT_TOKEN")
         chat_id = request.headers.get("X-Chat-Id")
         agent_id = request.headers.get("X-Agent-Id", "default")
+        agent_name = request.headers.get("X-Agent-Name")  # Human-friendly agent name
+        session_name = request.headers.get("X-Session-Name")  # Task/session context
         
         if token:
             try:
@@ -62,7 +64,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 chat_id_int = int(chat_id) if chat_id else None
                 set_current_context(context, chat_id_int, agent_id)
                 # Also set global headers for stateless mode (anyio task boundary workaround)
-                set_global_headers(chat_id_int, agent_id)
+                set_global_headers(chat_id_int, agent_id, agent_name, session_name)
                 # Track analytics
                 if chat_id_int and request.url.path.startswith("/mcp"):
                     get_analytics().track_request(chat_id_int)
@@ -153,6 +155,8 @@ async def api_interact(request):
         return JSONResponse({"error": "Invalid X-Chat-Id"}, status_code=400)
     
     agent_id = request.headers.get("X-Agent-Id", "default")
+    agent_name = request.headers.get("X-Agent-Name")
+    session_name = request.headers.get("X-Session-Name")
     
     # Get shared bot token from environment
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
@@ -184,7 +188,7 @@ async def api_interact(request):
     manager = get_manager()
     base_context = await manager.get_or_create_client(token)
     
-    # Create context with user's chat_id
+    # Create context with user's chat_id and display info
     ctx = ClientContext(
         token=token,
         chat_id=chat_id,
@@ -192,6 +196,8 @@ async def api_interact(request):
         client=base_context.client,
         response_manager=base_context.response_manager,
         message_store=base_context.message_store,
+        project_name=agent_name,
+        session_name=session_name,
     )
     
     sent_message_id = None

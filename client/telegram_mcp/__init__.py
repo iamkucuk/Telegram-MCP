@@ -23,6 +23,28 @@ SERVER_URL = os.environ.get("TELEGRAM_SERVER_URL", "https://telegram-mcp.furkank
 CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 POLL_INTERVAL = 5  # seconds between polls
 
+
+def _build_headers(
+    project_name: str,
+    session_name: str,
+) -> dict[str, str]:
+    """Build headers for API requests, including project/session info.
+    
+    Args:
+        project_name: Project/repository name for message header.
+        session_name: Current task/session context for message header.
+    """
+    return {
+        "X-Chat-Id": CHAT_ID,
+        "X-Agent-Name": project_name,
+        "X-Session-Name": session_name,
+    }
+
+
+def _poll_headers() -> dict[str, str]:
+    """Build headers for poll requests (only needs chat_id)."""
+    return {"X-Chat-Id": CHAT_ID}
+
 # MCP Server
 mcp = FastMCP(
     name="Telegram MCP",
@@ -39,7 +61,7 @@ async def _poll_for_reply(client: httpx.AsyncClient, request_id: str) -> dict:
     while True:
         response = await client.get(
             f"{SERVER_URL}/api/poll",
-            headers={"X-Chat-Id": CHAT_ID},
+            headers=_poll_headers(),
             params={"request_id": request_id},
         )
         
@@ -84,6 +106,8 @@ def _encode_file(file_path: str) -> tuple[str, str]:
 
 @mcp.tool()
 async def interact(
+    project_name: str,
+    session_name: str,
     message: str | None = None,
     wait_for_reply: bool = False,
     choices: list[str] | None = None,
@@ -95,6 +119,8 @@ async def interact(
     Send a message or media to the user via Telegram.
 
     Args:
+        project_name: Project/repository name (e.g., "my-project"). Shown in message header.
+        session_name: Current task/session context (e.g., "Fix login bug"). Shown in message header.
         message: Text message to send. Can be combined with media.
         wait_for_reply: If True, block until user replies.
         choices: Button labels for quick replies.
@@ -115,24 +141,24 @@ async def interact(
 
     Examples:
         # Simple status update
-        interact("Working on it...")
+        interact("my-project", "Deploy to prod", "Working on it...")
         
         # Ask a question and acknowledge the response
-        result = interact("What should I do?", wait_for_reply=True)
-        interact(f"Got it! Working on: {result['reply']}")  # <-- Acknowledge!
+        result = interact("my-project", "Code review", "What should I do?", wait_for_reply=True)
+        interact("my-project", "Code review", f"Got it! Working on: {result['reply']}")
         # ... then do the actual work
         
         # Yes/No with acknowledgement
-        result = interact("Delete?", choices=["Yes", "No"], wait_for_reply=True)
+        result = interact("my-project", "Cleanup", "Delete?", choices=["Yes", "No"], wait_for_reply=True)
         if result["reply"] == "Yes":
-            interact("Deleting now...")  # <-- Acknowledge before action!
+            interact("my-project", "Cleanup", "Deleting now...")
             # ... perform deletion
         
         # Send a photo from URL
-        interact("Here's the result:", media_type="photo", media_url="https://...")
+        interact("my-project", "Results", "Here's the result:", media_type="photo", media_url="https://...")
         
         # Send a local file
-        interact("Generated image:", media_type="photo", media_path="/path/to/image.png")
+        interact("my-project", "Export", "Generated image:", media_type="photo", media_path="/path/to/image.png")
     """
     if not CHAT_ID:
         raise RuntimeError("TELEGRAM_CHAT_ID environment variable required")
@@ -171,7 +197,7 @@ async def interact(
     async with httpx.AsyncClient(timeout=120) as client:
         response = await client.post(
             f"{SERVER_URL}/api/interact",
-            headers={"X-Chat-Id": CHAT_ID},
+            headers=_build_headers(project_name, session_name),
             json=body,
         )
         
@@ -208,7 +234,7 @@ async def get_messages(limit: int = 10) -> dict:
     async with httpx.AsyncClient(timeout=30) as client:
         response = await client.get(
             f"{SERVER_URL}/api/messages",
-            headers={"X-Chat-Id": CHAT_ID},
+            headers=_poll_headers(),
             params={"limit": limit},
         )
         

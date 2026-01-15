@@ -52,6 +52,8 @@ async def _get_context_async() -> ClientContext:
     global_headers = get_global_headers()
     chat_id = global_headers.get("chat_id")
     agent_id = global_headers.get("agent_id", "default")
+    project_name = global_headers.get("agent_name")
+    session_name = global_headers.get("session_name")
     
     shared_token = os.environ.get("TELEGRAM_BOT_TOKEN")
     if not shared_token:
@@ -67,6 +69,8 @@ async def _get_context_async() -> ClientContext:
         client=shared_context.client,
         response_manager=shared_context.response_manager,
         message_store=shared_context.message_store,
+        project_name=project_name,
+        session_name=session_name,
     )
 
 
@@ -116,11 +120,52 @@ def _embed_agent_in_buttons(buttons: list[list[dict]], agent_id: str) -> list[li
     ]
 
 
-def _format_message(message: str, agent_id: str) -> str:
-    """Format message with agent prefix using Markdown-safe characters."""
-    if agent_id == "default":
-        return message
-    return f"• {agent_id}\n\n{message}"
+def _format_message(
+    message: str,
+    agent_id: str,
+    wait_for_reply: bool = False,
+    project_name: str | None = None,
+    session_name: str | None = None,
+) -> str:
+    """Format message with header (project/session) and reply indicator.
+    
+    Uses plain text/Unicode styling to avoid Markdown parse conflicts
+    when message content contains special characters.
+    
+    Args:
+        message: The message text to format.
+        agent_id: Agent identifier for multi-agent routing (technical ID).
+        wait_for_reply: If True, adds visual indicator that AI is waiting for response.
+        project_name: Project/repository name for display.
+        session_name: Task/session context for display.
+    """
+    # Build the message parts
+    parts = []
+    
+    # Build header with project name and/or session name
+    header_parts = []
+    
+    # Use project_name if provided, otherwise fall back to agent_id (if not "default")
+    display_name = project_name or (agent_id if agent_id != "default" else None)
+    if display_name:
+        header_parts.append(f"🤖 {display_name}")
+    
+    if session_name:
+        header_parts.append(f"📋 {session_name}")
+    
+    # Add header if there's anything to show
+    if header_parts:
+        parts.append(" • ".join(header_parts))
+        parts.append("─" * 20)  # Visual separator
+    
+    parts.append(message)
+    
+    # Add waiting indicator
+    if wait_for_reply:
+        parts.append("")  # Empty line
+        parts.append("⏳ Waiting for your reply...")
+    
+    return "\n".join(parts)
 
 
 def _map_choice_index(raw_reply: str, choices: list[str] | None) -> str:
@@ -168,7 +213,10 @@ async def send_message(
         embedded_buttons = _embed_agent_in_buttons(button_rows, agent_id)
         reply_markup = {"inline_keyboard": embedded_buttons}
     
-    formatted_message = _format_message(message, agent_id)
+    formatted_message = _format_message(
+        message, agent_id, wait_for_reply,
+        project_name=ctx.project_name, session_name=ctx.session_name
+    )
     
     # Register pending request if waiting
     request_id = None
@@ -286,7 +334,10 @@ async def interact(
         embedded_buttons = _embed_agent_in_buttons(button_rows, resolved_agent_id)
         reply_markup = {"inline_keyboard": embedded_buttons}
     
-    formatted_message = _format_message(message, resolved_agent_id)
+    formatted_message = _format_message(
+        message, resolved_agent_id, wait_for_reply,
+        project_name=ctx.project_name, session_name=ctx.session_name
+    )
     sent_message_id = None
     
     # Register pending request if waiting

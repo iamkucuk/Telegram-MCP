@@ -25,6 +25,8 @@ class ClientContext(NamedTuple):
     client: TelegramClient
     response_manager: ResponseManager
     message_store: MessageStore
+    project_name: str | None = None  # Project/repo name for display
+    session_name: str | None = None  # Task/session context for display
 
 
 # Context variable to store per-request client info
@@ -235,7 +237,12 @@ def clear_stdio_context() -> None:
     _stdio_context = None
 
 
-def set_global_headers(chat_id: int | None = None, agent_id: str | None = None) -> None:
+def set_global_headers(
+    chat_id: int | None = None,
+    agent_id: str | None = None,
+    agent_name: str | None = None,
+    session_name: str | None = None,
+) -> None:
     """Set headers for current request (task-scoped)."""
     import asyncio
     task_id = id(asyncio.current_task())
@@ -243,6 +250,8 @@ def set_global_headers(chat_id: int | None = None, agent_id: str | None = None) 
     _task_headers[task_id] = {
         "chat_id": chat_id,
         "agent_id": agent_id or "default",
+        "agent_name": agent_name,
+        "session_name": session_name,
     }
 
 
