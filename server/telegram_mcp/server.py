@@ -273,12 +273,14 @@ mcp = FastMCP(
 
 @mcp.tool()
 async def interact(
-    message: str,
+    message: str | None = None,
     wait_for_reply: bool = False,
     choices: list[str] | None = None,
+    media_type: str | None = None,
+    media_url: str | None = None,
 ) -> dict:
     """
-    Send a message to the user via Telegram.
+    Send a message or media to the user via Telegram.
     
     WHEN TO USE:
     First, ask the user (in your chat) if they'll be away or prefer Telegram.
@@ -307,71 +309,87 @@ async def interact(
     - interact("Working on it...")  # Status update
     - interact("Done! What's next?", wait_for_reply=True)  # Ask for next task
     
+    - interact("Here's the image:", media_type="photo", media_url="https://...")  # Send media
+    
     Args:
-        message: Text to send.
+        message: Text to send (optional if sending media).
         wait_for_reply: Block until user replies.
-        choices: Button labels.
+        choices: Button labels for quick replies.
+        media_type: Type of media - "photo", "video", "audio", or "document".
+        media_url: URL of the media file to send.
     
     Returns:
-        reply: User's response (None if not waiting).
+        For text replies: {"reply": "user's text"}
+        For media replies: {"reply": {"text": "caption", "media": {"type": "photo", "url": "..."}}}
+        When not waiting: {"reply": None, "message_id": 123}
     """
     ctx = await _get_context_async()
     resolved_chat_id = _get_chat_id(None, ctx)
     resolved_agent_id = _get_agent_id(None, ctx)
     
-    # Prepare Buttons
-    reply_markup = None
+    if not message and not media_url:
+        raise ValueError("Either message or media_url must be provided")
+    
+    sent_message_id = None
+    request_id = None
     resolved_choices = choices or []
     
-    if resolved_choices:
-        # Create buttons with indices as data to save space and avoid parsing issues
-        # We will map them back to text on response
-        button_rows = [
-            [{"text": choice, "callback_data": str(i)}]
-            for i, choice in enumerate(resolved_choices)
-        ]
+    # Send media if provided
+    if media_url:
+        if media_type == "photo":
+            sent_message_id = await ctx.client.send_photo(resolved_chat_id, media_url, message)
+        elif media_type == "video":
+            sent_message_id = await ctx.client.send_video(resolved_chat_id, media_url, message)
+        elif media_type == "audio":
+            sent_message_id = await ctx.client.send_audio(resolved_chat_id, media_url, message)
+        elif media_type == "document":
+            sent_message_id = await ctx.client.send_document(resolved_chat_id, media_url, message)
+        else:
+            sent_message_id = await ctx.client.send_document(resolved_chat_id, media_url, message)
         
-        embedded_buttons = _embed_agent_in_buttons(button_rows, resolved_agent_id)
-        reply_markup = {"inline_keyboard": embedded_buttons}
-    
-    formatted_message = _format_message(
-        message, resolved_agent_id, wait_for_reply,
-        project_name=ctx.project_name, session_name=ctx.session_name
-    )
-    sent_message_id = None
-    
-    # Register pending request if waiting
-    request_id = None
-    if wait_for_reply:
-        request_id, future = await ctx.response_manager.create_pending(resolved_chat_id, resolved_agent_id)
-    
-    # Send Message
-    try:
-        # Send Text
-        sent_message_id = await ctx.client.send_message(
-            chat_id=resolved_chat_id,
-            text=formatted_message,
-            reply_markup=reply_markup,
-            parse_mode=None
+        # If waiting for reply with media, create pending request
+        if wait_for_reply:
+            request_id, _ = await ctx.response_manager.create_pending(resolved_chat_id, resolved_agent_id)
+    else:
+        # Text-only message
+        reply_markup = None
+        
+        if resolved_choices:
+            button_rows = [
+                [{"text": choice, "callback_data": str(i)}]
+                for i, choice in enumerate(resolved_choices)
+            ]
+            embedded_buttons = _embed_agent_in_buttons(button_rows, resolved_agent_id)
+            reply_markup = {"inline_keyboard": embedded_buttons}
+        
+        formatted_message = _format_message(
+            message, resolved_agent_id, wait_for_reply,
+            project_name=ctx.project_name, session_name=ctx.session_name
         )
         
-        # Link message ID to pending request (for reply routing)
-        if request_id:
-            ctx.response_manager.set_message_id(request_id, sent_message_id)
+        if wait_for_reply:
+            request_id, _ = await ctx.response_manager.create_pending(resolved_chat_id, resolved_agent_id)
+        
+        try:
+            sent_message_id = await ctx.client.send_message(
+                chat_id=resolved_chat_id,
+                text=formatted_message,
+                reply_markup=reply_markup,
+                parse_mode=None
+            )
             
-    except Exception as e:
-        # If sending failed, cleanup pending
-        if request_id:
-            ctx.response_manager.cancel(request_id, reason=str(e))
-        raise e
+            if request_id:
+                ctx.response_manager.set_message_id(request_id, sent_message_id)
+                
+        except Exception as e:
+            if request_id:
+                ctx.response_manager.cancel(request_id, reason=str(e))
+            raise e
     
-    # Wait for response indefinitely if requested
+    # Wait for response if requested
     reply_text = None
     if wait_for_reply and request_id:
-        # Wait indefinitely (timeout=0) - connection stays open until user responds
         raw_reply = await ctx.response_manager.wait_for_response(request_id, timeout=0)
-        
-        # Map back choice index to text if applicable
         reply_text = _map_choice_index(raw_reply, resolved_choices)
     
     return {
