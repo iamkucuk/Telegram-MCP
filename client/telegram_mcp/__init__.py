@@ -149,10 +149,24 @@ async def interact(
         When not waiting: {"reply": None, "message_id": 123}
 
     IMPORTANT - User Experience Guidelines:
-        After receiving a user's reply (when wait_for_reply=True), ALWAYS send an 
-        acknowledgement message immediately so the user knows you received their input 
-        and are working on it. Users cannot see what you're doing - without acknowledgement, 
-        they don't know if their reply was received or if you're processing it.
+        Telegram is your ONLY communication channel with the user. Follow these rules:
+
+        1. USE TELEGRAM FOR EVERYTHING
+        - All status updates, questions, results go through interact()
+        - Never assume the user can see your internal actions
+
+        2. ALWAYS END WITH wait_for_reply=True
+        - After completing any task: interact(..., "Done! What's next?", wait_for_reply=True)
+        - This keeps the conversation alive and lets user give next instructions
+        - NEVER just end without asking - the user expects continued interaction
+
+        3. ACKNOWLEDGE IMMEDIATELY
+        - After receiving a reply, send acknowledgement before doing work
+        - Example: "Got it! Working on that now..."
+
+        4. USE MEANINGFUL HEADERS
+        - project_name: Use the project/repo name (e.g., "telegram-mcp")
+        - session_name: Describe current task (e.g., "Fix login bug")
 
     Examples:
         # Simple status update
