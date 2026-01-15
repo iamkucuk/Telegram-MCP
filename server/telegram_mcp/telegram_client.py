@@ -193,26 +193,19 @@ class TelegramClient:
             }
             self._active_chats[chat_id] = user_info
             
-            # Send welcome message with chat ID and config
-            server_url = "https://telegram-mcp.furkankucuk.net/mcp"
-            
             await self.bot.send_message(
                 chat_id=chat_id,
                 text=(
                     f"👋 *Welcome\\!* Your Chat ID:\n\n"
                     f"`{chat_id}`\n\n"
                     f"Add to your MCP config \\(restart IDE after\\):\n\n"
-                    f"*Cursor / Kilo Code / Cline*\n"
+                    f"*All Clients \\(Cursor, Windsurf, Cline, etc\\.\\)*\n"
                     f"```json\n"
-                    f'{{"mcpServers": {{"telegram": {{"url": "{server_url}", "headers": {{"X-Chat-Id": "{chat_id}"}}}}}}}}\n'
-                    f"```\n\n"
-                    f"*Windsurf*\n"
-                    f"```json\n"
-                    f'{{"mcpServers": {{"telegram": {{"serverUrl": "{server_url}", "headers": {{"X-Chat-Id": "{chat_id}"}}}}}}}}\n'
+                    f'{{"mcpServers": {{"telegram": {{"command": "uvx", "args": ["telegram-mcp"], "env": {{"TELEGRAM_CHAT_ID": "{chat_id}"}}}}}}}}\n'
                     f"```\n\n"
                     f"*Claude Code*\n"
                     f"```\n"
-                    f"claude mcp add telegram {server_url} \\-\\-header \"X\\-Chat\\-Id: {chat_id}\"\n"
+                    f"claude mcp add telegram uvx telegram\\-mcp \\-\\-env TELEGRAM_CHAT_ID={chat_id}\n"
                     f"```"
                 ),
                 parse_mode="MarkdownV2",
