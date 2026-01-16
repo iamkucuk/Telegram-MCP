@@ -137,7 +137,7 @@ If you prefer to run your own server:
 }
 ```
 
-See [the GitHub repo](https://github.com/iamkucuk/telegram-mcp-server) for server setup.
+See [the GitHub repo](https://github.com/iamkucuk/Telegram-MCP) for server setup.
 
 ## License
 

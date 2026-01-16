@@ -37,8 +37,8 @@ That's it! The client connects to our hosted server - no bot token needed.
 
 ```bash
 # Clone the repo
-git clone https://github.com/iamkucuk/telegram-mcp
-cd telegram-mcp
+git clone https://github.com/iamkucuk/Telegram-MCP
+cd Telegram-MCP
 
 # Install client in development mode
 pip install -e client/

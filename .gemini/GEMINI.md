@@ -2,6 +2,14 @@
 
 Monorepo for telegram-mcp - lets AI agents communicate with users via Telegram.
 
+## Repository URLs
+
+- **Main Repo**: https://github.com/iamkucuk/Telegram-MCP
+- **GitHub Pages**: https://iamkucuk.github.io/Telegram-MCP/
+- **Juno Landing**: https://telegram-mcp.furkankucuk.net
+- **Feedback/Issues**: https://github.com/iamkucuk/Telegram-MCP-Feedback
+- **PyPI**: https://pypi.org/project/telegram-mcp/
+
 ## Architecture
 
 ```
@@ -10,6 +18,7 @@ MCP Client (Antigravity) ←stdio→ telegram-mcp (pip) ←HTTPS→ API Server (
 
 - **client/** - Thin stdio client (PyPI: telegram-mcp)
 - **server/** - Backend API (deployed on Juno)
+- **gh-pages branch** - Landing page for GitHub Pages
 
 ## Code Style
 
@@ -27,15 +36,17 @@ MCP Client (Antigravity) ←stdio→ telegram-mcp (pip) ←HTTPS→ API Server (
 
 ## Deployment
 
-- **Server**: Juno (45.152.161.163), container: telegram-mcp, port 8000
+- **Server**: Juno (45.152.161.163), container: telegram-mcp-server, port 8000
 - **Domain**: telegram-mcp.furkankucuk.net (Nginx Proxy Manager)
+- **GitHub Pages**: gh-pages branch → iamkucuk.github.io/Telegram-MCP/
 - **PyPI**: https://pypi.org/project/telegram-mcp/
 
 ## When Modifying
 
 1. **Client changes**: Edit `client/telegram_mcp/__init__.py`, bump version in `client/pyproject.toml`
 2. **Server changes**: Edit `server/telegram_mcp/`, then rsync + docker rebuild
-3. **New API endpoint**: Add handler in `server/telegram_mcp/__main__.py`, add tool in `client/telegram_mcp/__init__.py`
+3. **Landing page**: Update `server/landing/index.html`, rsync to Juno, AND update gh-pages branch
+4. **New API endpoint**: Add handler in `server/telegram_mcp/__main__.py`, add tool in `client/telegram_mcp/__init__.py`
 
 ## Key Design Decisions
 

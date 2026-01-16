@@ -3,6 +3,13 @@
 ## Project Overview
 This is a monorepo for **telegram-mcp**, an MCP server that lets AI agents communicate with users via Telegram.
 
+### Repository URLs
+- **Main Repo**: https://github.com/iamkucuk/Telegram-MCP
+- **GitHub Pages**: https://iamkucuk.github.io/Telegram-MCP/
+- **Juno Landing**: https://telegram-mcp.furkankucuk.net
+- **Feedback/Issues**: https://github.com/iamkucuk/Telegram-MCP-Feedback
+- **PyPI**: https://pypi.org/project/telegram-mcp/
+
 ### Architecture
 ```
 ┌─────────────────┐     stdio     ┌─────────────────┐
@@ -45,6 +52,7 @@ telegram-mcp/
 │   └── pyproject.toml
 │
 ├── README.md               # Main documentation
+├── gh-pages (branch)       # Landing page for GitHub Pages
 └── .agent/                 # Agent configuration
 ```
 
@@ -53,9 +61,13 @@ telegram-mcp/
 ### Server
 - **Host**: Juno (45.152.161.163)
 - **Domain**: telegram-mcp.furkankucuk.net
-- **Container**: telegram-mcp
+- **Container**: telegram-mcp-server
 - **Port**: 8000 (internal), proxied via Nginx Proxy Manager
 - **Environment**: TELEGRAM_BOT_TOKEN (set in container)
+
+### GitHub Pages
+- **URL**: https://iamkucuk.github.io/Telegram-MCP/
+- **Source**: gh-pages branch with index.html
 
 ### Client (PyPI)
 - **Package**: telegram-mcp

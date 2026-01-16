@@ -32,9 +32,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/iamkucuk/telegram-mcp-server"
-Documentation = "https://github.com/iamkucuk/telegram-mcp-server#readme"
-Repository = "https://github.com/iamkucuk/telegram-mcp-server"
+Homepage = "https://github.com/iamkucuk/Telegram-MCP"
+Documentation = "https://github.com/iamkucuk/Telegram-MCP#readme"
+Repository = "https://github.com/iamkucuk/Telegram-MCP"
 Issues = "https://github.com/iamkucuk/Telegram-MCP-Feedback/issues"
 
 [project.optional-dependencies]
