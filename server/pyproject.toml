@@ -35,7 +35,7 @@ dependencies = [
 Homepage = "https://github.com/iamkucuk/telegram-mcp-server"
 Documentation = "https://github.com/iamkucuk/telegram-mcp-server#readme"
 Repository = "https://github.com/iamkucuk/telegram-mcp-server"
-Issues = "https://github.com/iamkucuk/Telegram-MCP/issues"
+Issues = "https://github.com/iamkucuk/Telegram-MCP-Feedback/issues"
 
 [project.optional-dependencies]
 dev = [
