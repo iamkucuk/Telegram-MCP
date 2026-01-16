@@ -96,34 +96,65 @@
                     <span class="ml-4 text-slate-500 text-sm">Telegram Chat</span>
                 </div>
                 <div class="space-y-4 font-mono text-sm">
+                    <!-- Turn 1: Bot status update -->
                     <div class="flex gap-3">
                         <div
                             class="w-8 h-8 rounded-full bg-telegram-blue flex items-center justify-center flex-shrink-0 text-xs">
                             🤖</div>
                         <div class="bg-slate-800/80 rounded-2xl rounded-tl-md px-4 py-3 max-w-md">
                             <p class="text-slate-300"><span class="text-telegram-light">🤖 myapp • 📋
-                                    auth-refactor</span><br>────────────────────<br>⚠️ <strong>Confirmation
-                                    Required</strong><br><br>Delete 3 deprecated auth files?</p>
+                                    auth-refactor</span><br>────────────────────<br>🔍 Found 3 deprecated auth files.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Turn 2: Bot asks with buttons + waiting indicator -->
+                    <div class="flex gap-3">
+                        <div
+                            class="w-8 h-8 rounded-full bg-telegram-blue flex items-center justify-center flex-shrink-0 text-xs">
+                            🤖</div>
+                        <div class="bg-slate-800/80 rounded-2xl rounded-tl-md px-4 py-3 max-w-md">
+                            <p class="text-slate-300"><span class="text-telegram-light">🤖 myapp • 📋
+                                    auth-refactor</span><br>────────────────────<br>Delete these files?<br><br><span
+                                    class="text-amber-400">⏳ Waiting for your reply...</span></p>
                             <div class="flex gap-2 mt-3">
-                                <span class="bg-green-600/20 text-green-400 px-3 py-1 rounded-lg text-xs">✅
-                                    Confirm</span>
-                                <span class="bg-red-600/20 text-red-400 px-3 py-1 rounded-lg text-xs">❌ Cancel</span>
+                                <span class="bg-green-600/20 text-green-400 px-3 py-1 rounded-lg text-xs">✅ Yes</span>
+                                <span class="bg-red-600/20 text-red-400 px-3 py-1 rounded-lg text-xs">❌ No</span>
                             </div>
                         </div>
                     </div>
-                    <div class="flex gap-3 justify-end">
+
+                    <!-- User reply with swipe indicator -->
+                    <div class="flex gap-3 justify-end items-center">
+                        <span class="text-slate-600 text-xs">← swipe to reply</span>
                         <div class="bg-telegram-blue rounded-2xl rounded-tr-md px-4 py-3">
-                            <p class="text-white">✅ Confirm</p>
+                            <p class="text-slate-400 text-xs mb-1 border-l-2 border-slate-400/50 pl-2">Delete these
+                                files?</p>
+                            <p class="text-white">✅ Yes</p>
                         </div>
                     </div>
+
+                    <!-- Turn 3: Bot acknowledges and works -->
                     <div class="flex gap-3">
                         <div
                             class="w-8 h-8 rounded-full bg-telegram-blue flex items-center justify-center flex-shrink-0 text-xs">
                             🤖</div>
                         <div class="bg-slate-800/80 rounded-2xl rounded-tl-md px-4 py-3 max-w-md">
                             <p class="text-slate-300"><span class="text-telegram-light">🤖 myapp • 📋
-                                    auth-refactor</span><br>────────────────────<br>✅ Done! Deleted 3 files
-                                and updated imports.</p>
+                                    auth-refactor</span><br>────────────────────<br>Got it! Deleting files...</p>
+                        </div>
+                    </div>
+
+                    <!-- Turn 4: Bot completes and asks for next -->
+                    <div class="flex gap-3">
+                        <div
+                            class="w-8 h-8 rounded-full bg-telegram-blue flex items-center justify-center flex-shrink-0 text-xs">
+                            🤖</div>
+                        <div class="bg-slate-800/80 rounded-2xl rounded-tl-md px-4 py-3 max-w-md">
+                            <p class="text-slate-300"><span class="text-telegram-light">🤖 myapp • 📋
+                                    auth-refactor</span><br>────────────────────<br>✅ Done! Deleted 3 files and updated
+                                imports.<br><br>What's next?<br><br><span class="text-amber-400">⏳ Waiting for your
+                                    reply...</span></p>
                         </div>
                     </div>
                 </div>
