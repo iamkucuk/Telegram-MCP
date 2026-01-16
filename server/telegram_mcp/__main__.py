@@ -232,34 +232,38 @@ async def api_interact(request):
             else:
                 file_to_send = media_url  # URL string
             
+            # If waiting for reply, append waiting indicator to caption
+            caption = message or ""
+            if wait_for_reply:
+                if caption:
+                    caption += "\n\n⏳ Waiting for your reply..."
+                else:
+                    caption = "⏳ Waiting for your reply..."
+            
+            # Create pending request BEFORE sending if waiting
+            if wait_for_reply:
+                request_id, _ = await ctx.response_manager.create_pending(chat_id, agent_id)
+            
             try:
                 if media_type == "photo":
-                    sent_message_id = await ctx.client.send_photo(chat_id, file_to_send, message)
+                    sent_message_id = await ctx.client.send_photo(chat_id, file_to_send, caption if caption else None)
                 elif media_type == "video":
-                    sent_message_id = await ctx.client.send_video(chat_id, file_to_send, message)
+                    sent_message_id = await ctx.client.send_video(chat_id, file_to_send, caption if caption else None)
                 elif media_type == "audio":
-                    sent_message_id = await ctx.client.send_audio(chat_id, file_to_send, message)
+                    sent_message_id = await ctx.client.send_audio(chat_id, file_to_send, caption if caption else None)
                 elif media_type == "document":
-                    sent_message_id = await ctx.client.send_document(chat_id, file_to_send, message)
+                    sent_message_id = await ctx.client.send_document(chat_id, file_to_send, caption if caption else None)
                 else:
                     # Default to document if no type specified
-                    sent_message_id = await ctx.client.send_document(chat_id, file_to_send, message)
+                    sent_message_id = await ctx.client.send_document(chat_id, file_to_send, caption if caption else None)
             finally:
                 # Close file handle if we opened one
                 if hasattr(file_to_send, 'close'):
                     file_to_send.close()
             
-            # If waiting for reply with media, create pending request and send waiting indicator
-            if wait_for_reply:
-                request_id, _ = await ctx.response_manager.create_pending(chat_id, agent_id)
+            # Link message ID to pending request for reply routing
+            if wait_for_reply and request_id:
                 ctx.response_manager.set_message_id(request_id, sent_message_id)
-                
-                # Send a follow-up message indicating we're waiting for reply
-                await ctx.client.send_message(
-                    chat_id=chat_id,
-                    text="⏳ Waiting for your reply... (swipe left on image to reply)",
-                    parse_mode=None,
-                )
         else:
             # Text-only message
             from telegram_mcp.server import send_message
