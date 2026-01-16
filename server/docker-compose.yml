@@ -23,3 +23,12 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    networks:
+      default:
+      proxy-net:
+        aliases:
+          - telegram-mcp
+
+networks:
+  proxy-net:
+    external: true
