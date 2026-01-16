@@ -109,7 +109,7 @@
                     </div>
 
                     <!-- Turn 2: Bot asks with buttons + waiting indicator -->
-                    <div class="flex gap-3">
+                    <div class="flex gap-3 items-start">
                         <div
                             class="w-8 h-8 rounded-full bg-telegram-blue flex items-center justify-center flex-shrink-0 text-xs">
                             🤖</div>
@@ -122,11 +122,11 @@
                                 <span class="bg-red-600/20 text-red-400 px-3 py-1 rounded-lg text-xs">❌ No</span>
                             </div>
                         </div>
+                        <span class="text-slate-600 text-xs mt-2">← swipe to reply</span>
                     </div>
 
-                    <!-- User reply with swipe indicator -->
+                    <!-- User reply -->
                     <div class="flex gap-3 justify-end items-center">
-                        <span class="text-slate-600 text-xs">← swipe to reply</span>
                         <div class="bg-telegram-blue rounded-2xl rounded-tr-md px-4 py-3">
                             <p class="text-slate-400 text-xs mb-1 border-l-2 border-slate-400/50 pl-2">Delete these
                                 files?</p>
