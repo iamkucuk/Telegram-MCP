@@ -248,6 +248,18 @@ async def api_interact(request):
                 # Close file handle if we opened one
                 if hasattr(file_to_send, 'close'):
                     file_to_send.close()
+            
+            # If waiting for reply with media, create pending request and send waiting indicator
+            if wait_for_reply:
+                request_id, _ = await ctx.response_manager.create_pending(chat_id, agent_id)
+                ctx.response_manager.set_message_id(request_id, sent_message_id)
+                
+                # Send a follow-up message indicating we're waiting for reply
+                await ctx.client.send_message(
+                    chat_id=chat_id,
+                    text="⏳ Waiting for your reply... (swipe left on image to reply)",
+                    parse_mode=None,
+                )
         else:
             # Text-only message
             from telegram_mcp.server import send_message
@@ -270,7 +282,7 @@ async def api_interact(request):
             except Exception:
                 pass
     
-    # If waiting for reply with text message, return request_id for polling
+    # If waiting for reply, return request_id for polling
     if wait_for_reply and request_id:
         ctx.response_manager.store_choices(request_id, resolved_choices)
         return JSONResponse({
@@ -279,14 +291,6 @@ async def api_interact(request):
             "message_id": sent_message_id,
         })
     
-    # If waiting for reply with media, we need to create a pending request
-    if wait_for_reply and (media_url or media_data):
-        request_id, _ = await ctx.response_manager.create_pending(chat_id, agent_id)
-        return JSONResponse({
-            "status": "pending",
-            "request_id": request_id,
-            "message_id": sent_message_id,
-        })
     
     return JSONResponse({"reply": None, "message_id": sent_message_id})
 
