@@ -461,7 +461,7 @@ class TelegramClient:
         chat_id: int,
         text: str,
         reply_to_message_id: int | None = None,
-        parse_mode: str | None = "Markdown",
+        parse_mode: str | None = None,
         reply_markup: dict | None = None,
     ) -> int:
         """
@@ -471,7 +471,7 @@ class TelegramClient:
             chat_id: Telegram chat ID to send to
             text: Message text (supports Markdown formatting)
             reply_to_message_id: Optional message ID to reply to
-            parse_mode: Message parse mode ("Markdown", "HTML", or None)
+            parse_mode: Message parse mode ("Markdown", "MarkdownV2", "HTML", or None)
             reply_markup: Optional inline keyboard markup dict
             
         Returns:

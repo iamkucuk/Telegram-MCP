@@ -33,6 +33,13 @@ from telegram_mcp.client_manager import (
 )
 from telegram_mcp import metrics
 
+# Telegram Markdown converter
+try:
+    import telegramify_markdown
+    HAS_TELEGRAMIFY = True
+except ImportError:
+    HAS_TELEGRAMIFY = False
+
 load_dotenv()
 
 logger = logging.getLogger(__name__)
@@ -127,18 +134,21 @@ def _format_message(
     wait_for_reply: bool = False,
     project_name: str | None = None,
     session_name: str | None = None,
-) -> str:
+) -> tuple[str, str | None]:
     """Format message with header (project/session) and reply indicator.
     
-    Uses plain text/Unicode styling to avoid Markdown parse conflicts
-    when message content contains special characters.
+    Converts standard Markdown to Telegram's MarkdownV2 format using
+    telegramify-markdown library for proper rendering.
     
     Args:
-        message: The message text to format.
+        message: The message text to format (can contain Markdown).
         agent_id: Agent identifier for multi-agent routing (technical ID).
         wait_for_reply: If True, adds visual indicator that AI is waiting for response.
         project_name: Project/repository name for display.
         session_name: Task/session context for display.
+        
+    Returns:
+        Tuple of (formatted_message, parse_mode)
     """
     # Build the message parts
     parts = []
@@ -166,7 +176,22 @@ def _format_message(
         parts.append("")  # Empty line
         parts.append("⏳ Waiting for your reply...")
     
-    return "\n".join(parts)
+    full_message = "\n".join(parts)
+    
+    # Convert to Telegram MarkdownV2 if library is available
+    if HAS_TELEGRAMIFY:
+        try:
+            formatted = telegramify_markdown.markdownify(
+                full_message,
+                max_line_length=None,
+                normalize_whitespace=False,
+            )
+            return formatted, "MarkdownV2"
+        except Exception as e:
+            logger.warning(f"Failed to convert markdown: {e}, using plain text")
+            return full_message, None
+    
+    return full_message, None
 
 
 def _map_choice_index(raw_reply: str, choices: list[str] | None) -> str:
@@ -214,7 +239,7 @@ async def send_message(
         embedded_buttons = _embed_agent_in_buttons(button_rows, agent_id)
         reply_markup = {"inline_keyboard": embedded_buttons}
     
-    formatted_message = _format_message(
+    formatted_message, parse_mode = _format_message(
         message, agent_id, wait_for_reply,
         project_name=ctx.project_name, session_name=ctx.session_name
     )
@@ -231,7 +256,7 @@ async def send_message(
             chat_id=chat_id,
             text=formatted_message,
             reply_markup=reply_markup,
-            parse_mode=None
+            parse_mode=parse_mode
         )
         
         if request_id:

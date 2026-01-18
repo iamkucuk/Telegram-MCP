@@ -30,6 +30,7 @@ dependencies = [
     "uvicorn>=0.30.0",
     "python-dotenv>=1.0.0",
     "prometheus-client>=0.20.0",
+    "telegramify-markdown>=0.1.0",
 ]
 
 [project.urls]
