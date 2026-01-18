@@ -33,10 +33,20 @@ interface ParsedTable {
 }
 
 /**
+ * Remove markdown escape characters (backslashes before special chars)
+ */
+function unescapeMarkdown(text: string): string {
+    // Remove backslash escapes for common markdown special characters
+    return text.replace(/\\([_*\[\]()~`>#+=|{}.!-])/g, '$1');
+}
+
+/**
  * Parse a markdown table into structured data
  */
 function parseMarkdownTable(markdown: string): ParsedTable | null {
-    const lines = markdown.trim().split('\n').filter(line => line.trim());
+    // Unescape markdown before parsing
+    const unescaped = unescapeMarkdown(markdown);
+    const lines = unescaped.trim().split('\n').filter(line => line.trim());
 
     if (lines.length < 2) return null;
 
@@ -81,14 +91,37 @@ function parseMarkdownTable(markdown: string): ParsedTable | null {
 // Thresholds for hybrid table rendering
 const SMALL_TABLE_MAX_ROWS = 3;
 const SMALL_TABLE_MAX_COLS = 4;
+const MAX_TABLE_WIDTH = 45; // Max characters width to avoid line wrapping in Telegram
 
 /**
  * Check if a table is small enough for Unicode rendering
+ * Takes into account row/col count AND total width
  */
 export function isSmallTable(markdown: string): boolean {
     const table = parseMarkdownTable(markdown);
     if (!table) return false;
-    return table.rows.length <= SMALL_TABLE_MAX_ROWS && table.headers.length <= SMALL_TABLE_MAX_COLS;
+
+    // Check row/column counts
+    if (table.rows.length > SMALL_TABLE_MAX_ROWS || table.headers.length > SMALL_TABLE_MAX_COLS) {
+        return false;
+    }
+
+    // Calculate total width
+    const colWidths: number[] = [];
+    for (let col = 0; col < table.headers.length; col++) {
+        let maxWidth = table.headers[col].length;
+        for (const row of table.rows) {
+            if (col < row.length) {
+                maxWidth = Math.max(maxWidth, row[col].length);
+            }
+        }
+        colWidths.push(maxWidth);
+    }
+
+    // Total width = sum of column widths + borders (| per column) + padding (2 spaces per cell)
+    const totalWidth = colWidths.reduce((sum, w) => sum + w + 3, 0) + 1; // +3 for " | ", +1 for final |
+
+    return totalWidth <= MAX_TABLE_WIDTH;
 }
 
 /**
