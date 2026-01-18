@@ -423,6 +423,27 @@ claude mcp add telegram uvx telegram\\-mcp \\-\\-env TELEGRAM_CHAT_ID=${chatId}
         return response.message_id;
     }
 
+    /**
+     * Send multiple photos as a media group (album)
+     * Returns array of message_ids
+     */
+    async sendMediaGroup(
+        chatId: number,
+        photos: { source: Buffer; filename?: string }[],
+        caption?: string
+    ): Promise<number[]> {
+        const media = photos.map((photo, index) => ({
+            type: 'photo' as const,
+            media: { source: photo.source } as any,
+            // Only first photo gets caption
+            caption: index === 0 ? caption : undefined,
+            parse_mode: 'MarkdownV2' as const,
+        }));
+
+        const responses = await this.bot.telegram.sendMediaGroup(chatId, media);
+        return responses.map(r => r.message_id);
+    }
+
     // ============================================================================
     // Info Methods
     // ============================================================================

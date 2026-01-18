@@ -392,3 +392,67 @@ export function extractTableFromText(text: string): { beforeTable: string; table
         afterTable: lines.slice(tableEnd).join('\n').trim(),
     };
 }
+
+/**
+ * Table segment - either text or table
+ */
+export interface TableSegment {
+    type: 'text' | 'table';
+    content: string;
+}
+
+/**
+ * Extract all tables and text segments from a message
+ */
+export function extractAllTables(text: string): TableSegment[] {
+    const segments: TableSegment[] = [];
+    const lines = text.split('\n');
+
+    let currentTextStart = 0;
+    let i = 0;
+
+    while (i < lines.length - 1) {
+        const line = lines[i];
+        const nextLine = lines[i + 1];
+
+        // Check if this is start of a table
+        if (line.includes('|') && nextLine.includes('|') && nextLine.includes('-')) {
+            // Add text before table
+            if (i > currentTextStart) {
+                const textContent = lines.slice(currentTextStart, i).join('\n').trim();
+                if (textContent) {
+                    segments.push({ type: 'text', content: textContent });
+                }
+            }
+
+            // Find table end
+            let tableEnd = i + 2;
+            for (let j = i + 2; j < lines.length; j++) {
+                if (lines[j].includes('|')) {
+                    tableEnd = j + 1;
+                } else {
+                    break;
+                }
+            }
+
+            // Add table
+            const tableContent = lines.slice(i, tableEnd).join('\n');
+            segments.push({ type: 'table', content: tableContent });
+
+            i = tableEnd;
+            currentTextStart = tableEnd;
+        } else {
+            i++;
+        }
+    }
+
+    // Add remaining text
+    if (currentTextStart < lines.length) {
+        const textContent = lines.slice(currentTextStart).join('\n').trim();
+        if (textContent) {
+            segments.push({ type: 'text', content: textContent });
+        }
+    }
+
+    return segments;
+}

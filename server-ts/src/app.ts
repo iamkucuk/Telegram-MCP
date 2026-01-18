@@ -16,7 +16,7 @@ import {
 import * as metrics from './metrics.js';
 import * as fs from 'fs';
 import * as path from 'path';
-import { containsMarkdownTable, extractTableFromText, renderTableAsImage, isSmallTable, convertTableToUnicode } from './utils/table-renderer.js';
+import { containsMarkdownTable, extractTableFromText, renderTableAsImage, isSmallTable, convertTableToUnicode, extractAllTables, TableSegment } from './utils/table-renderer.js';
 
 const app = express();
 app.use(express.json({ limit: '50mb' }));
@@ -283,149 +283,171 @@ app.post('/api/interact', async (req: Request, res: Response) => {
 
         // Text message
 
-        // Check for markdown tables - use hybrid approach
+        // Check for markdown tables - handle multiple tables
         if (message && containsMarkdownTable(message)) {
-            const tableInfo = extractTableFromText(message);
-            if (tableInfo) {
-                // Determine if table is small (use Unicode) or large (use image)
-                if (isSmallTable(tableInfo.tableMarkdown)) {
-                    // Small table: convert to Unicode box drawing and send as text
-                    const unicodeTable = convertTableToUnicode(tableInfo.tableMarkdown);
-                    if (unicodeTable) {
-                        // Replace table in message with Unicode version (wrapped in code block for monospace)
-                        let processedMessage = '';
-                        if (tableInfo.beforeTable) {
-                            processedMessage += tableInfo.beforeTable + '\n\n';
-                        }
-                        processedMessage += '```\n' + unicodeTable + '\n```';
-                        if (tableInfo.afterTable) {
-                            processedMessage += '\n\n' + tableInfo.afterTable;
-                        }
+            const segments = extractAllTables(message);
 
-                        // Continue with normal text message flow using processed message
+            // Check if we have any large tables (need image rendering)
+            const hasLargeTables = segments.some(
+                s => s.type === 'table' && !isSmallTable(s.content)
+            );
+
+            if (!hasLargeTables) {
+                // All tables are small - convert to Unicode and send as single text message
+                let processedMessage = '';
+                for (const segment of segments) {
+                    if (segment.type === 'text') {
+                        processedMessage += segment.content + '\n\n';
+                    } else {
+                        // Convert table to Unicode
+                        const unicodeTable = convertTableToUnicode(segment.content);
+                        if (unicodeTable) {
+                            processedMessage += '```\n' + unicodeTable + '\n```\n\n';
+                        }
+                    }
+                }
+
+                // Continue with normal text message flow
+                const { text: formattedText, parseMode } = formatMessage(
+                    processedMessage.trim(),
+                    agentName,
+                    wait_for_reply,
+                    agentName !== 'default' ? agentName : undefined,
+                    sessionName || undefined
+                );
+
+                let replyMarkup: InlineKeyboardMarkup | undefined;
+                if (choices && choices.length > 0) {
+                    const buttons = choices.map((choice, i) => [{ text: choice, callback_data: String(i) }]);
+                    replyMarkup = embedAgentInButtons(buttons, agentName);
+                    metrics.trackButtonChoices();
+                }
+
+                let requestId: string | undefined;
+                if (wait_for_reply) {
+                    const result = await responseManager.createPending(
+                        chatId,
+                        agentName,
+                        agentName !== 'default' ? agentName : undefined,
+                        sessionName || undefined
+                    );
+                    requestId = result.requestId;
+                    if (choices && choices.length > 0) {
+                        responseManager.storeChoices(requestId, choices);
+                    }
+                }
+
+                const messageId = await client.sendMessage(chatId, formattedText, replyMarkup, parseMode);
+
+                if (requestId) {
+                    responseManager.setMessageId(requestId, messageId);
+                    responseManager.registerWaitingSession(
+                        chatId,
+                        agentName !== 'default' ? agentName : 'default',
+                        sessionName || 'default',
+                        requestId,
+                        messageId
+                    );
+                }
+
+                metrics.trackMessageSent('table-unicode');
+
+                if (wait_for_reply) {
+                    res.json({ request_id: requestId, message_id: messageId });
+                } else {
+                    res.json({ reply: null, message_id: messageId });
+                }
+                return;
+            } else {
+                // Has large tables - send each segment one by one
+                let requestId: string | undefined;
+                let lastMessageId: number = 0;
+
+                // Create pending request upfront if waiting
+                if (wait_for_reply) {
+                    const result = await responseManager.createPending(
+                        chatId,
+                        agentName,
+                        agentName !== 'default' ? agentName : undefined,
+                        sessionName || undefined
+                    );
+                    requestId = result.requestId;
+                    if (choices && choices.length > 0) {
+                        responseManager.storeChoices(requestId, choices);
+                    }
+                }
+
+                // Build reply markup (for last message only)
+                let replyMarkup: InlineKeyboardMarkup | undefined;
+                if (choices && choices.length > 0) {
+                    const buttons = choices.map((choice, i) => [{ text: choice, callback_data: String(i) }]);
+                    replyMarkup = embedAgentInButtons(buttons, agentName);
+                    metrics.trackButtonChoices();
+                }
+
+                // Process each segment in order
+                for (let i = 0; i < segments.length; i++) {
+                    const segment = segments[i];
+                    const isLast = i === segments.length - 1;
+                    const segmentReplyMarkup = isLast ? replyMarkup : undefined;
+
+                    if (segment.type === 'text') {
                         const { text: formattedText, parseMode } = formatMessage(
-                            processedMessage,
+                            segment.content,
                             agentName,
-                            wait_for_reply,
+                            isLast && wait_for_reply,
                             agentName !== 'default' ? agentName : undefined,
                             sessionName || undefined
                         );
-
-                        // Build reply markup
-                        let replyMarkup: InlineKeyboardMarkup | undefined;
-                        if (choices && choices.length > 0) {
-                            const buttons = choices.map((choice, i) => [{ text: choice, callback_data: String(i) }]);
-                            replyMarkup = embedAgentInButtons(buttons, agentName);
-                            metrics.trackButtonChoices();
-                        }
-
-                        // Register pending request if waiting
-                        let requestId: string | undefined;
-                        if (wait_for_reply) {
-                            const result = await responseManager.createPending(
-                                chatId,
-                                agentName,
-                                agentName !== 'default' ? agentName : undefined,
-                                sessionName || undefined
-                            );
-                            requestId = result.requestId;
-                            if (choices && choices.length > 0) {
-                                responseManager.storeChoices(requestId, choices);
+                        lastMessageId = await client.sendMessage(chatId, formattedText, segmentReplyMarkup, parseMode);
+                    } else {
+                        // Table segment
+                        if (isSmallTable(segment.content)) {
+                            // Small table - send as Unicode text
+                            const unicodeTable = convertTableToUnicode(segment.content);
+                            if (unicodeTable) {
+                                const { text: formattedText, parseMode } = formatMessage(
+                                    '```\n' + unicodeTable + '\n```',
+                                    agentName,
+                                    isLast && wait_for_reply,
+                                    agentName !== 'default' ? agentName : undefined,
+                                    sessionName || undefined
+                                );
+                                lastMessageId = await client.sendMessage(chatId, formattedText, segmentReplyMarkup, parseMode);
+                            }
+                        } else {
+                            // Large table - render as image and send
+                            const tableImage = renderTableAsImage(segment.content);
+                            if (tableImage) {
+                                const mediaSource = { source: tableImage, filename: 'table.png' };
+                                const caption = isLast && wait_for_reply
+                                    ? '⏳ Waiting for your reply\\.\\.\\.'
+                                    : undefined;
+                                lastMessageId = await client.sendPhoto(chatId, mediaSource, caption, segmentReplyMarkup);
                             }
                         }
-
-                        // Send message
-                        const messageId = await client.sendMessage(chatId, formattedText, replyMarkup, parseMode);
-
-                        if (requestId) {
-                            responseManager.setMessageId(requestId, messageId);
-                            responseManager.registerWaitingSession(
-                                chatId,
-                                agentName !== 'default' ? agentName : 'default',
-                                sessionName || 'default',
-                                requestId,
-                                messageId
-                            );
-                        }
-
-                        metrics.trackMessageSent('table-unicode');
-
-                        if (wait_for_reply) {
-                            res.json({ request_id: requestId, message_id: messageId });
-                        } else {
-                            res.json({ reply: null, message_id: messageId });
-                        }
-                        return;
-                    }
-                } else {
-                    // Large table: render as image
-                    const tableImage = renderTableAsImage(tableInfo.tableMarkdown);
-                    if (tableImage) {
-                        let requestId: string | undefined;
-
-                        // Build reply markup
-                        let replyMarkup: InlineKeyboardMarkup | undefined;
-                        if (choices && choices.length > 0) {
-                            const buttons = choices.map((choice, i) => [{ text: choice, callback_data: String(i) }]);
-                            replyMarkup = embedAgentInButtons(buttons, agentName);
-                            metrics.trackButtonChoices();
-                        }
-
-                        // Create pending request if waiting
-                        if (wait_for_reply) {
-                            const result = await responseManager.createPending(
-                                chatId,
-                                agentName,
-                                agentName !== 'default' ? agentName : undefined,
-                                sessionName || undefined
-                            );
-                            requestId = result.requestId;
-                            if (choices && choices.length > 0) {
-                                responseManager.storeChoices(requestId, choices);
-                            }
-                        }
-
-                        // Combine text with placeholder for table
-                        let captionText = '';
-                        if (tableInfo.beforeTable) {
-                            captionText += tableInfo.beforeTable + '\n\n';
-                        }
-                        captionText += '📊 [Table rendered as image above]';
-                        if (tableInfo.afterTable) {
-                            captionText += '\n\n' + tableInfo.afterTable;
-                        }
-                        if (wait_for_reply && !captionText.includes('Waiting')) {
-                            captionText += '\n\n⏳ Waiting for your reply...';
-                        }
-
-                        // Format the combined caption
-                        const caption = formatMessage(captionText.trim(), agentName, false).text;
-
-                        // Send table as image with caption
-                        const mediaSource = { source: tableImage, filename: 'table.png' };
-                        const messageId = await client.sendPhoto(chatId, mediaSource, caption, replyMarkup);
-
-                        if (requestId) {
-                            responseManager.setMessageId(requestId, messageId);
-                            responseManager.registerWaitingSession(
-                                chatId,
-                                agentName !== 'default' ? agentName : 'default',
-                                sessionName || 'default',
-                                requestId,
-                                messageId
-                            );
-                        }
-
-                        metrics.trackMessageSent('table-image');
-
-                        if (wait_for_reply) {
-                            res.json({ request_id: requestId, message_id: messageId });
-                        } else {
-                            res.json({ reply: null, message_id: messageId });
-                        }
-                        return;
                     }
                 }
+
+                if (requestId && lastMessageId) {
+                    responseManager.setMessageId(requestId, lastMessageId);
+                    responseManager.registerWaitingSession(
+                        chatId,
+                        agentName !== 'default' ? agentName : 'default',
+                        sessionName || 'default',
+                        requestId,
+                        lastMessageId
+                    );
+                }
+
+                metrics.trackMessageSent('table-multi');
+
+                if (wait_for_reply) {
+                    res.json({ request_id: requestId, message_id: lastMessageId });
+                } else {
+                    res.json({ reply: null, message_id: lastMessageId });
+                }
+                return;
             }
         }
 
