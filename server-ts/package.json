@@ -1,0 +1,47 @@
+{
+    "name": "telegram-mcp-server",
+    "version": "1.0.0",
+    "description": "MCP server that gives AI agents a direct line to users via Telegram",
+    "type": "module",
+    "main": "dist/index.js",
+    "scripts": {
+        "build": "tsc",
+        "dev": "tsx watch src/index.ts",
+        "start": "node dist/index.js",
+        "lint": "eslint src --ext .ts",
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.0.0",
+        "telegramify-markdown": "^1.0.0",
+        "telegraf": "^4.16.0",
+        "express": "^4.21.0",
+        "prom-client": "^15.1.0",
+        "dotenv": "^16.4.0",
+        "uuid": "^10.0.0"
+    },
+    "devDependencies": {
+        "@types/express": "^5.0.0",
+        "@types/node": "^22.0.0",
+        "@types/uuid": "^10.0.0",
+        "typescript": "^5.7.0",
+        "tsx": "^4.19.0",
+        "eslint": "^9.0.0",
+        "@typescript-eslint/eslint-plugin": "^8.0.0",
+        "@typescript-eslint/parser": "^8.0.0"
+    },
+    "engines": {
+        "node": ">=20.0.0"
+    },
+    "keywords": [
+        "mcp",
+        "telegram",
+        "bot",
+        "ai",
+        "agent",
+        "model-context-protocol",
+        "llm"
+    ],
+    "author": "Furkan Kucuk <furkankucuk.dev@gmail.com>",
+    "license": "MIT"
+}
