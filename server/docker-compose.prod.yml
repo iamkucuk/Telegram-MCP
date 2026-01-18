@@ -6,8 +6,8 @@
 # - Forward to: telegram-mcp:8000
 # - Enable SSL with Let's Encrypt
 #
-# Grafana: grafana.furkankucuk.net -> grafana:3000
-# Prometheus (internal): prometheus:9090
+# Grafana: grafana-telegram-mcp.furkankucuk.net -> telegram-mcp-grafana:3000
+# Prometheus and internal metrics are NOT publicly accessible
 #
 # Shared bot mode: Set TELEGRAM_BOT_TOKEN env var, users only need chat_id
 # Multi-tenant mode: Don't set env var, users provide their own token via header
@@ -23,7 +23,8 @@ services:
     volumes:
       - telegram-mcp-data:/app/data
     networks:
-      - proxy-net
+      - proxy-net      # External for Nginx Proxy Manager
+      - internal-net   # Internal for Prometheus scraping
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
       interval: 30s
@@ -50,7 +51,7 @@ services:
       - '--web.console.libraries=/etc/prometheus/console_libraries'
       - '--web.console.templates=/etc/prometheus/consoles'
     networks:
-      - proxy-net
+      - internal-net   # ONLY internal network - not accessible from outside
     logging:
       driver: "json-file"
       options:
@@ -66,12 +67,16 @@ services:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-telegram-mcp-grafana}
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_SERVER_ROOT_URL=https://grafana-telegram-mcp.furkankucuk.net
+      # Security settings
+      - GF_SECURITY_COOKIE_SECURE=true
+      - GF_SECURITY_DISABLE_GRAVATAR=true
     volumes:
       - grafana-data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
     networks:
-      - proxy-net
+      - proxy-net      # For Nginx Proxy Manager access
+      - internal-net   # To connect to Prometheus
     depends_on:
       - prometheus
     logging:
@@ -88,3 +93,7 @@ volumes:
 networks:
   proxy-net:
     external: true
+  internal-net:
+    # Internal network - no external access
+    driver: bridge
+    internal: true

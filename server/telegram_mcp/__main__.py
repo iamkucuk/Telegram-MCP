@@ -103,7 +103,11 @@ async def health_check(request):
 
 
 async def stats_endpoint(request):
-    """Analytics stats endpoint."""
+    """Analytics stats endpoint (internal only)."""
+    # Restrict to internal Docker network or localhost
+    if not _is_internal_request(request):
+        return JSONResponse({"error": "Forbidden"}, status_code=403)
+    
     # Also update Prometheus gauges from analytics
     stats = get_analytics().get_stats()
     metrics.update_user_metrics(stats["unique_users"], stats["total_requests"])
@@ -111,12 +115,51 @@ async def stats_endpoint(request):
 
 
 async def metrics_endpoint(request):
-    """Prometheus metrics endpoint for scraping."""
+    """Prometheus metrics endpoint for scraping (internal only)."""
     from starlette.responses import Response
+    
+    # Restrict to internal Docker network or localhost
+    if not _is_internal_request(request):
+        return JSONResponse({"error": "Forbidden"}, status_code=403)
+    
     # Update gauges from analytics
     stats = get_analytics().get_stats()
     metrics.update_user_metrics(stats["unique_users"], stats["total_requests"])
     return Response(content=metrics.get_metrics(), media_type=metrics.get_content_type())
+
+
+def _is_internal_request(request) -> bool:
+    """
+    Check if request is from internal Docker network (not forwarded from outside).
+    
+    Returns True ONLY if:
+    - Request is from localhost (health checks)
+    - Request has NO X-Forwarded-For header (direct internal access)
+    
+    If X-Forwarded-For exists, the request came through Nginx from outside.
+    """
+    # Check for forwarding headers - if present, request is from outside
+    forwarded_for = request.headers.get("X-Forwarded-For")
+    real_ip = request.headers.get("X-Real-IP")
+    
+    # If forwarded headers exist, request came through Nginx = external
+    if forwarded_for or real_ip:
+        return False
+    
+    # No forwarding headers = direct internal access
+    client_ip = request.client.host if request.client else ""
+    if not client_ip:
+        return False
+    
+    # Allow localhost (health checks from Docker)
+    if client_ip in ("127.0.0.1", "::1", "localhost"):
+        return True
+    
+    # Allow Docker internal networks (only if NOT forwarded)
+    if client_ip.startswith("172.") or client_ip.startswith("10.") or client_ip.startswith("192.168."):
+        return True
+    
+    return False
 
 
 async def debug_cleanup(request):
