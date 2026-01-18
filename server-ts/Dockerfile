@@ -1,9 +1,20 @@
 # Build stage
 FROM node:20-alpine AS builder
 
+# Install canvas build dependencies
+RUN apk add --no-cache \
+    python3 \
+    make \
+    g++ \
+    cairo-dev \
+    jpeg-dev \
+    pango-dev \
+    giflib-dev \
+    pixman-dev
+
 WORKDIR /build
 
-# Install dependencies
+# Install dependencies (including native modules)
 COPY package*.json ./
 RUN npm ci
 
@@ -15,11 +26,33 @@ RUN npm run build
 # Production stage
 FROM node:20-alpine
 
+# Install canvas runtime dependencies + emoji fonts
+RUN apk add --no-cache \
+    cairo \
+    jpeg \
+    pango \
+    giflib \
+    pixman \
+    fontconfig \
+    ttf-dejavu \
+    font-noto-emoji
+
 WORKDIR /app
+
+# Install canvas build deps for npm ci, then remove
+RUN apk add --no-cache --virtual .build-deps \
+    python3 \
+    make \
+    g++ \
+    cairo-dev \
+    jpeg-dev \
+    pango-dev \
+    giflib-dev \
+    pixman-dev
 
 # Install only production dependencies
 COPY package*.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+RUN npm ci --omit=dev && npm cache clean --force && apk del .build-deps
 
 # Copy compiled code
 COPY --from=builder /build/dist ./dist

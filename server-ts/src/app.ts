@@ -16,6 +16,7 @@ import {
 import * as metrics from './metrics.js';
 import * as fs from 'fs';
 import * as path from 'path';
+import { containsMarkdownTable, extractTableFromText, renderTableAsImage, isSmallTable, convertTableToUnicode } from './utils/table-renderer.js';
 
 const app = express();
 app.use(express.json({ limit: '50mb' }));
@@ -281,6 +282,153 @@ app.post('/api/interact', async (req: Request, res: Response) => {
         }
 
         // Text message
+
+        // Check for markdown tables - use hybrid approach
+        if (message && containsMarkdownTable(message)) {
+            const tableInfo = extractTableFromText(message);
+            if (tableInfo) {
+                // Determine if table is small (use Unicode) or large (use image)
+                if (isSmallTable(tableInfo.tableMarkdown)) {
+                    // Small table: convert to Unicode box drawing and send as text
+                    const unicodeTable = convertTableToUnicode(tableInfo.tableMarkdown);
+                    if (unicodeTable) {
+                        // Replace table in message with Unicode version (wrapped in code block for monospace)
+                        let processedMessage = '';
+                        if (tableInfo.beforeTable) {
+                            processedMessage += tableInfo.beforeTable + '\n\n';
+                        }
+                        processedMessage += '```\n' + unicodeTable + '\n```';
+                        if (tableInfo.afterTable) {
+                            processedMessage += '\n\n' + tableInfo.afterTable;
+                        }
+
+                        // Continue with normal text message flow using processed message
+                        const { text: formattedText, parseMode } = formatMessage(
+                            processedMessage,
+                            agentName,
+                            wait_for_reply,
+                            agentName !== 'default' ? agentName : undefined,
+                            sessionName || undefined
+                        );
+
+                        // Build reply markup
+                        let replyMarkup: InlineKeyboardMarkup | undefined;
+                        if (choices && choices.length > 0) {
+                            const buttons = choices.map((choice, i) => [{ text: choice, callback_data: String(i) }]);
+                            replyMarkup = embedAgentInButtons(buttons, agentName);
+                            metrics.trackButtonChoices();
+                        }
+
+                        // Register pending request if waiting
+                        let requestId: string | undefined;
+                        if (wait_for_reply) {
+                            const result = await responseManager.createPending(
+                                chatId,
+                                agentName,
+                                agentName !== 'default' ? agentName : undefined,
+                                sessionName || undefined
+                            );
+                            requestId = result.requestId;
+                            if (choices && choices.length > 0) {
+                                responseManager.storeChoices(requestId, choices);
+                            }
+                        }
+
+                        // Send message
+                        const messageId = await client.sendMessage(chatId, formattedText, replyMarkup, parseMode);
+
+                        if (requestId) {
+                            responseManager.setMessageId(requestId, messageId);
+                            responseManager.registerWaitingSession(
+                                chatId,
+                                agentName !== 'default' ? agentName : 'default',
+                                sessionName || 'default',
+                                requestId,
+                                messageId
+                            );
+                        }
+
+                        metrics.trackMessageSent('table-unicode');
+
+                        if (wait_for_reply) {
+                            res.json({ request_id: requestId, message_id: messageId });
+                        } else {
+                            res.json({ reply: null, message_id: messageId });
+                        }
+                        return;
+                    }
+                } else {
+                    // Large table: render as image
+                    const tableImage = renderTableAsImage(tableInfo.tableMarkdown);
+                    if (tableImage) {
+                        let requestId: string | undefined;
+
+                        // Build reply markup
+                        let replyMarkup: InlineKeyboardMarkup | undefined;
+                        if (choices && choices.length > 0) {
+                            const buttons = choices.map((choice, i) => [{ text: choice, callback_data: String(i) }]);
+                            replyMarkup = embedAgentInButtons(buttons, agentName);
+                            metrics.trackButtonChoices();
+                        }
+
+                        // Create pending request if waiting
+                        if (wait_for_reply) {
+                            const result = await responseManager.createPending(
+                                chatId,
+                                agentName,
+                                agentName !== 'default' ? agentName : undefined,
+                                sessionName || undefined
+                            );
+                            requestId = result.requestId;
+                            if (choices && choices.length > 0) {
+                                responseManager.storeChoices(requestId, choices);
+                            }
+                        }
+
+                        // Combine text with placeholder for table
+                        let captionText = '';
+                        if (tableInfo.beforeTable) {
+                            captionText += tableInfo.beforeTable + '\n\n';
+                        }
+                        captionText += '📊 [Table rendered as image above]';
+                        if (tableInfo.afterTable) {
+                            captionText += '\n\n' + tableInfo.afterTable;
+                        }
+                        if (wait_for_reply && !captionText.includes('Waiting')) {
+                            captionText += '\n\n⏳ Waiting for your reply...';
+                        }
+
+                        // Format the combined caption
+                        const caption = formatMessage(captionText.trim(), agentName, false).text;
+
+                        // Send table as image with caption
+                        const mediaSource = { source: tableImage, filename: 'table.png' };
+                        const messageId = await client.sendPhoto(chatId, mediaSource, caption, replyMarkup);
+
+                        if (requestId) {
+                            responseManager.setMessageId(requestId, messageId);
+                            responseManager.registerWaitingSession(
+                                chatId,
+                                agentName !== 'default' ? agentName : 'default',
+                                sessionName || 'default',
+                                requestId,
+                                messageId
+                            );
+                        }
+
+                        metrics.trackMessageSent('table-image');
+
+                        if (wait_for_reply) {
+                            res.json({ request_id: requestId, message_id: messageId });
+                        } else {
+                            res.json({ reply: null, message_id: messageId });
+                        }
+                        return;
+                    }
+                }
+            }
+        }
+
         const { text: formattedText, parseMode } = formatMessage(
             message!,
             agentName,
