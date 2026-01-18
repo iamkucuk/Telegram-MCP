@@ -44,12 +44,16 @@ from telegram_mcp.client_manager import (
     set_stdio_context, clear_stdio_context, ClientContext,
 )
 from telegram_mcp.analytics import get_analytics
+from telegram_mcp import metrics
 
 
 class AuthMiddleware(BaseHTTPMiddleware):
     """Middleware to extract auth headers and initialize per-request client."""
     
     async def dispatch(self, request, call_next):
+        import time
+        start_time = time.time()
+        
         # Token from header OR fallback to server's shared bot token
         token = request.headers.get("X-Telegram-Token") or os.environ.get("TELEGRAM_BOT_TOKEN")
         chat_id = request.headers.get("X-Chat-Id")
@@ -72,7 +76,12 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 logging.getLogger(__name__).error(f"Auth middleware error: {e}")
         
         try:
-            return await call_next(request)
+            response = await call_next(request)
+            # Track Prometheus metrics
+            duration = time.time() - start_time
+            endpoint = request.url.path
+            metrics.track_request(endpoint, request.method, response.status_code, duration)
+            return response
         finally:
             clear_current_context()
             clear_global_headers()
@@ -95,7 +104,19 @@ async def health_check(request):
 
 async def stats_endpoint(request):
     """Analytics stats endpoint."""
-    return JSONResponse(get_analytics().get_stats())
+    # Also update Prometheus gauges from analytics
+    stats = get_analytics().get_stats()
+    metrics.update_user_metrics(stats["unique_users"], stats["total_requests"])
+    return JSONResponse(stats)
+
+
+async def metrics_endpoint(request):
+    """Prometheus metrics endpoint for scraping."""
+    from starlette.responses import Response
+    # Update gauges from analytics
+    stats = get_analytics().get_stats()
+    metrics.update_user_metrics(stats["unique_users"], stats["total_requests"])
+    return Response(content=metrics.get_metrics(), media_type=metrics.get_content_type())
 
 
 async def debug_cleanup(request):
@@ -509,6 +530,7 @@ Environment Variables:
             routes=[
                 Route("/", landing_page),
                 Route("/health", health_check),
+                Route("/metrics", metrics_endpoint),
                 Route("/stats", stats_endpoint),
                 Route("/debug/cleanup", debug_cleanup, methods=["GET", "POST"]),
                 # REST API for thin stdio client

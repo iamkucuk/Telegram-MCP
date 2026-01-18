@@ -6,6 +6,9 @@
 # - Forward to: telegram-mcp:8000
 # - Enable SSL with Let's Encrypt
 #
+# Grafana: grafana.furkankucuk.net -> grafana:3000
+# Prometheus (internal): prometheus:9090
+#
 # Shared bot mode: Set TELEGRAM_BOT_TOKEN env var, users only need chat_id
 # Multi-tenant mode: Don't set env var, users provide their own token via header
 
@@ -33,8 +36,54 @@ services:
         max-size: "5m"
         max-file: "2"
 
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: telegram-mcp-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+    networks:
+      - proxy-net
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: telegram-mcp-grafana
+    restart: unless-stopped
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-telegram-mcp-grafana}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_SERVER_ROOT_URL=https://grafana-telegram-mcp.furkankucuk.net
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      - proxy-net
+    depends_on:
+      - prometheus
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "2"
+
 volumes:
   telegram-mcp-data:
+  prometheus-data:
+  grafana-data:
 
 networks:
   proxy-net:

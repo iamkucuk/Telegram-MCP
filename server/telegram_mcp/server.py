@@ -31,6 +31,7 @@ from telegram_mcp.client_manager import (
     get_current_context, get_manager, get_global_headers, 
     get_stdio_context, ClientContext
 )
+from telegram_mcp import metrics
 
 load_dotenv()
 
@@ -235,6 +236,13 @@ async def send_message(
         
         if request_id:
             ctx.response_manager.set_message_id(request_id, sent_message_id)
+        
+        # Track metrics
+        metrics.track_message_sent("text")
+        if wait_for_reply:
+            pass  # Will be tracked when completed/cancelled
+        if resolved_choices:
+            metrics.track_button_choices()
             
     except Exception as e:
         if request_id:

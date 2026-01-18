@@ -22,6 +22,7 @@ from telegram.ext import Application, MessageHandler, CommandHandler, CallbackQu
 
 from telegram_mcp.message_store import MessageStore
 from telegram_mcp.response_manager import ResponseManager
+from telegram_mcp import metrics
 
 logger = logging.getLogger(__name__)
 
@@ -232,6 +233,9 @@ class TelegramClient:
         
         logger.info(f"Received message: chat_id={chat_id}, text={text[:50]}")
         
+        # Track metrics
+        metrics.track_message_received("text")
+        
         if update.message.reply_to_message:
             reply_to = update.message.reply_to_message.message_id
         
@@ -290,6 +294,9 @@ class TelegramClient:
             return
         
         logger.info(f"Received callback query: data={query.data}")
+        
+        # Track metrics
+        metrics.track_message_received("button_click")
         
         await query.answer()
         
@@ -387,6 +394,9 @@ class TelegramClient:
             return
         
         logger.info(f"Received {media_type}: chat_id={chat_id}, file_id={file_id[:20]}...")
+        
+        # Track metrics
+        metrics.track_message_received(media_type)
         
         # Get download URL for the file
         try:
