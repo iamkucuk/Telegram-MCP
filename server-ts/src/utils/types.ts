@@ -13,6 +13,8 @@ export interface InteractRequest {
     media_type?: 'photo' | 'video' | 'audio' | 'document';
     media_url?: string;
     media_path?: string;
+    media_data?: string;  // base64 encoded file
+    media_filename?: string;
 }
 
 export interface InteractResponse {

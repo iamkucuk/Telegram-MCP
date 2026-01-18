@@ -18,7 +18,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 // ============================================================================
 // Middleware
@@ -145,14 +146,15 @@ app.post('/api/interact', async (req: Request, res: Response) => {
             message,
             wait_for_reply = false,
             choices,
-            media_type,
             media_url,
-            media_path,
+            media_data,
+            media_filename,
         } = body;
+        let { media_type } = body;
 
         // Validate
-        if (!message && !media_url && !media_path) {
-            res.status(400).json({ error: 'message, media_url, or media_path required' });
+        if (!message && !media_url && !media_data) {
+            res.status(400).json({ error: 'message, media_url, or media_data required' });
             return;
         }
 
@@ -167,10 +169,37 @@ app.post('/api/interact', async (req: Request, res: Response) => {
         const managed = await manager.getOrCreateClient(token);
         const { client, responseManager } = managed;
 
-        // Handle media
-        if (media_url || media_path) {
-            const mediaSource = media_url || media_path!;
+        // Handle base64 encoded media
+        let mediaSource: string | { source: Buffer; filename?: string } | undefined;
+        let tempFilePath: string | undefined;
+
+        if (media_data) {
+            // Decode base64 to buffer
+            const fileBuffer = Buffer.from(media_data, 'base64');
+
+            // Get extension from filename
+            const ext = media_filename ? path.extname(media_filename).toLowerCase() : '';
+
+            // Infer media_type from extension if not provided
+            if (!media_type && ext) {
+                const typeMap: Record<string, 'photo' | 'video' | 'audio' | 'document'> = {
+                    '.jpg': 'photo', '.jpeg': 'photo', '.png': 'photo', '.gif': 'photo', '.webp': 'photo',
+                    '.mp4': 'video', '.mov': 'video', '.avi': 'video', '.webm': 'video',
+                    '.mp3': 'audio', '.ogg': 'audio', '.wav': 'audio', '.m4a': 'audio',
+                };
+                media_type = typeMap[ext] || 'document';
+            }
+
+            // Use buffer directly with Telegraf
+            mediaSource = { source: fileBuffer, filename: media_filename };
+        } else if (media_url) {
+            mediaSource = media_url;
+        }
+
+        // Handle media if present
+        if (mediaSource) {
             let messageId: number;
+            let requestId: string | undefined;
 
             // Build reply markup
             let replyMarkup: InlineKeyboardMarkup | undefined;
@@ -179,36 +208,75 @@ app.post('/api/interact', async (req: Request, res: Response) => {
                 replyMarkup = embedAgentInButtons(buttons, agentName);
             }
 
+            // Format caption if provided (add waiting indicator if needed)
+            let caption = message ? formatMessage(message, agentName, wait_for_reply).text : undefined;
+            if (wait_for_reply && !caption) {
+                caption = '⏳ Waiting for your reply\\.\\.\\.';
+            }
+
+            // Create pending request if waiting
+            if (wait_for_reply) {
+                const result = await responseManager.createPending(
+                    chatId,
+                    agentName,
+                    agentName !== 'default' ? agentName : undefined,
+                    sessionName || undefined
+                );
+                requestId = result.requestId;
+                if (choices && choices.length > 0) {
+                    responseManager.storeChoices(requestId, choices);
+                }
+            }
+
             switch (media_type) {
                 case 'photo':
-                    messageId = await client.sendPhoto(chatId, mediaSource, message, replyMarkup);
+                    messageId = await client.sendPhoto(chatId, mediaSource, caption, replyMarkup);
                     break;
                 case 'video':
-                    messageId = await client.sendVideo(chatId, mediaSource, message, replyMarkup);
+                    messageId = await client.sendVideo(chatId, mediaSource, caption, replyMarkup);
                     break;
                 case 'audio':
-                    messageId = await client.sendAudio(chatId, mediaSource, message, replyMarkup);
+                    messageId = await client.sendAudio(chatId, mediaSource, caption, replyMarkup);
                     break;
                 case 'document':
-                    messageId = await client.sendDocument(chatId, mediaSource, message, replyMarkup);
+                    messageId = await client.sendDocument(chatId, mediaSource, caption, replyMarkup);
                     break;
                 default:
-                    // Auto-detect from extension
-                    const ext = path.extname(mediaSource).toLowerCase();
+                    // Auto-detect from extension - get filename from either string or buffer object
+                    const filename = typeof mediaSource === 'string'
+                        ? mediaSource
+                        : (mediaSource.filename || '');
+                    const ext = path.extname(filename).toLowerCase();
                     if (['.jpg', '.jpeg', '.png', '.gif', '.webp'].includes(ext)) {
-                        messageId = await client.sendPhoto(chatId, mediaSource, message, replyMarkup);
+                        messageId = await client.sendPhoto(chatId, mediaSource, caption, replyMarkup);
                     } else if (['.mp4', '.avi', '.mov', '.webm'].includes(ext)) {
-                        messageId = await client.sendVideo(chatId, mediaSource, message, replyMarkup);
+                        messageId = await client.sendVideo(chatId, mediaSource, caption, replyMarkup);
                     } else if (['.mp3', '.wav', '.ogg', '.m4a'].includes(ext)) {
-                        messageId = await client.sendAudio(chatId, mediaSource, message, replyMarkup);
+                        messageId = await client.sendAudio(chatId, mediaSource, caption, replyMarkup);
                     } else {
-                        messageId = await client.sendDocument(chatId, mediaSource, message, replyMarkup);
+                        messageId = await client.sendDocument(chatId, mediaSource, caption, replyMarkup);
                     }
+            }
+
+            // Set message_id for pending request
+            if (requestId) {
+                responseManager.setMessageId(requestId, messageId);
+                responseManager.registerWaitingSession(
+                    chatId,
+                    agentName !== 'default' ? agentName : 'default',
+                    sessionName || 'default',
+                    requestId,
+                    messageId
+                );
             }
 
             metrics.trackMessageSent(media_type || 'media');
 
-            res.json({ reply: null, message_id: messageId });
+            if (wait_for_reply) {
+                res.json({ request_id: requestId, message_id: messageId });
+            } else {
+                res.json({ reply: null, message_id: messageId });
+            }
             return;
         }
 

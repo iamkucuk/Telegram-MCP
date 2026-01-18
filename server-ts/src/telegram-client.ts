@@ -369,12 +369,13 @@ claude mcp add telegram uvx telegram\\-mcp \\-\\-env TELEGRAM_CHAT_ID=${chatId}
 
     async sendPhoto(
         chatId: number,
-        photo: string,
+        photo: string | { source: Buffer; filename?: string },
         caption?: string,
         replyMarkup?: InlineKeyboardMarkup
     ): Promise<number> {
-        const response = await this.bot.telegram.sendPhoto(chatId, photo, {
+        const response = await this.bot.telegram.sendPhoto(chatId, photo as any, {
             caption,
+            parse_mode: 'MarkdownV2',
             reply_markup: replyMarkup,
         });
         return response.message_id;
@@ -382,12 +383,13 @@ claude mcp add telegram uvx telegram\\-mcp \\-\\-env TELEGRAM_CHAT_ID=${chatId}
 
     async sendVideo(
         chatId: number,
-        video: string,
+        video: string | { source: Buffer; filename?: string },
         caption?: string,
         replyMarkup?: InlineKeyboardMarkup
     ): Promise<number> {
-        const response = await this.bot.telegram.sendVideo(chatId, video, {
+        const response = await this.bot.telegram.sendVideo(chatId, video as any, {
             caption,
+            parse_mode: 'MarkdownV2',
             reply_markup: replyMarkup,
         });
         return response.message_id;
@@ -395,12 +397,13 @@ claude mcp add telegram uvx telegram\\-mcp \\-\\-env TELEGRAM_CHAT_ID=${chatId}
 
     async sendAudio(
         chatId: number,
-        audio: string,
+        audio: string | { source: Buffer; filename?: string },
         caption?: string,
         replyMarkup?: InlineKeyboardMarkup
     ): Promise<number> {
-        const response = await this.bot.telegram.sendAudio(chatId, audio, {
+        const response = await this.bot.telegram.sendAudio(chatId, audio as any, {
             caption,
+            parse_mode: 'MarkdownV2',
             reply_markup: replyMarkup,
         });
         return response.message_id;
@@ -408,12 +411,13 @@ claude mcp add telegram uvx telegram\\-mcp \\-\\-env TELEGRAM_CHAT_ID=${chatId}
 
     async sendDocument(
         chatId: number,
-        document: string,
+        document: string | { source: Buffer; filename?: string },
         caption?: string,
         replyMarkup?: InlineKeyboardMarkup
     ): Promise<number> {
-        const response = await this.bot.telegram.sendDocument(chatId, document, {
+        const response = await this.bot.telegram.sendDocument(chatId, document as any, {
             caption,
+            parse_mode: 'MarkdownV2',
             reply_markup: replyMarkup,
         });
         return response.message_id;
