@@ -247,7 +247,12 @@ async def send_message(
     # Register pending request if waiting
     request_id = None
     if wait_for_reply:
-        request_id, _ = await ctx.response_manager.create_pending(chat_id, agent_id)
+        project = ctx.project_name or agent_id
+        session = ctx.session_name or "default"
+        request_id, _ = await ctx.response_manager.create_pending(
+            chat_id, agent_id,
+            project_name=project, session_name=session
+        )
     
     # Send message
     sent_message_id = None
@@ -261,6 +266,16 @@ async def send_message(
         
         if request_id:
             ctx.response_manager.set_message_id(request_id, sent_message_id)
+            # Register waiting session for /waiting command
+            project = ctx.project_name or agent_id
+            session = ctx.session_name or "default"
+            ctx.response_manager.register_waiting_session(
+                chat_id=chat_id,
+                project_name=project,
+                session_name=session,
+                request_id=request_id,
+                message_id=sent_message_id,
+            )
         
         # Track metrics
         metrics.track_message_sent("text")

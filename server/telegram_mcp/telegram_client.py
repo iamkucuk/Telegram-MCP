@@ -101,6 +101,7 @@ class TelegramClient:
         )
         
         self._app.add_handler(CommandHandler("start", self._handle_start))
+        self._app.add_handler(CommandHandler("waiting", self._handle_waiting))
         self._app.add_handler(MessageHandler(
             filters.TEXT & ~filters.COMMAND,
             self._handle_message,
@@ -213,6 +214,51 @@ class TelegramClient:
             )
             logger.info(f"User started bot: chat_id={chat_id}, username={user_info.get('username')}")
     
+    async def _handle_waiting(self, update: Update, context) -> None:
+        """Handle /waiting command - shows which AI agents are waiting for a reply."""
+        import time
+        
+        if not update.effective_chat or not update.message:
+            return
+        
+        chat_id = update.effective_chat.id
+        sessions = self.response_manager.get_waiting_sessions(chat_id)
+        
+        if not sessions:
+            await self.bot.send_message(
+                chat_id=chat_id,
+                text="✅ No AI agents are currently waiting for your reply."
+            )
+            return
+        
+        # Build the message
+        lines = ["🔔 **Agents waiting for your reply:**\n"]
+        now = time.time()
+        
+        for session in sessions:
+            # Calculate waiting time
+            waiting_seconds = int(now - session.created_at)
+            if waiting_seconds < 60:
+                waiting_str = f"{waiting_seconds}s"
+            else:
+                mins = waiting_seconds // 60
+                secs = waiting_seconds % 60
+                waiting_str = f"{mins}m {secs}s"
+            
+            lines.append(f"🤖 **{session.project_name}** • 📋 {session.session_name}")
+            lines.append(f"   ⏱️ Waiting for {waiting_str}")
+            if session.message_id:
+                lines.append(f"   💬 Reply to message ID: {session.message_id}")
+            lines.append("")
+        
+        lines.append("_Swipe the message you want to reply to, then type your response._")
+        
+        await self.bot.send_message(
+            chat_id=chat_id,
+            text="\n".join(lines),
+            parse_mode="Markdown"
+        )
+    
     async def _handle_message(self, update: Update, context) -> None:
         """
         Handle incoming text messages.
@@ -261,23 +307,43 @@ class TelegramClient:
                     logger.info(f"Resolved via reply-to agent for chat {chat_id}, agent {agent_id}")
                     resolved = True
         
-        # If not resolved and there are pending requests, require reply-to
+        # If not resolved and there are pending requests
         if not resolved:
-            pending_agents = self.response_manager.get_pending_agent_ids(chat_id)
-            if pending_agents:
-                # Agents waiting but user didn't use reply-to - send instructions
-                await self.bot.send_message(
-                    chat_id=chat_id,
-                    text=(
-                        "💬 To respond to your AI assistant, please **swipe the message** "
-                        "you want to reply to, then type your response.\n\n"
-                        "_This ensures your reply goes to the correct request._"
-                    ),
-                    parse_mode="Markdown",
-                )
-                logger.info(f"Rejected plain text: require reply-to for chat {chat_id}")
-            else:
-                logger.debug(f"No pending request for chat {chat_id}, message stored")
+            # Get waiting sessions for this user
+            waiting = self.response_manager.get_waiting_sessions(chat_id)
+            
+            # If exactly ONE waiting session, auto-match the message to it
+            if len(waiting) == 1:
+                session = waiting[0]
+                if self.response_manager.resolve_by_message_id(chat_id, session.message_id, text):
+                    logger.info(f"Auto-matched to single waiting session: {session.project_name}/{session.session_name}")
+                    resolved = True
+            
+            # Still not resolved? Check if there are any pending agents
+            if not resolved:
+                pending_agents = self.response_manager.get_pending_agent_ids(chat_id)
+                if pending_agents:
+                    # Multiple sessions waiting or couldn't match - send instructions
+                    if len(waiting) > 1:
+                        msg = (
+                            f"⚠️ **{len(waiting)} AI agents are waiting** for your reply.\n\n"
+                            "Please **swipe the message** you want to respond to, then type your answer.\n\n"
+                            "_Use /waiting to see which agents are waiting._"
+                        )
+                    else:
+                        msg = (
+                            "💬 To respond to your AI assistant, please **swipe the message** "
+                            "you want to reply to, then type your response.\n\n"
+                            "_This ensures your reply goes to the correct request._"
+                        )
+                    await self.bot.send_message(
+                        chat_id=chat_id,
+                        text=msg,
+                        parse_mode="Markdown",
+                    )
+                    logger.info(f"Rejected plain text: require reply-to for chat {chat_id}")
+                else:
+                    logger.debug(f"No pending request for chat {chat_id}, message stored")
     
     async def _handle_callback(self, update: Update, context) -> None:
         """

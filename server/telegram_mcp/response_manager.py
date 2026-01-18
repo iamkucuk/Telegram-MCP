@@ -47,6 +47,8 @@ class PendingRequest:
         future: Asyncio Future that will be resolved with the reply
         message_id: Telegram message ID of the sent question (for reply detection)
         created_at: Unix timestamp when the request was created (for TTL expiration)
+        project_name: User-friendly project name for display
+        session_name: Task/session context for display
     """
     request_id: str
     chat_id: int
@@ -54,6 +56,38 @@ class PendingRequest:
     future: asyncio.Future
     message_id: Optional[int] = None
     created_at: float = field(default_factory=time.time)
+    project_name: Optional[str] = None
+    session_name: Optional[str] = None
+
+
+@dataclass
+class WaitingSession:
+    """
+    Represents an active waiting session for user display.
+    
+    This tracks sessions where an AI agent is actively waiting for a reply,
+    with last_poll timestamp to track active polling.
+    
+    Attributes:
+        chat_id: Telegram chat ID
+        project_name: User-friendly project name
+        session_name: Task/session context
+        request_id: The pending request ID
+        message_id: Message ID user should reply to
+        created_at: When the session started waiting
+        last_poll: Last time client polled for reply (used for expiry)
+    """
+    chat_id: int
+    project_name: str
+    session_name: str
+    request_id: str
+    message_id: Optional[int] = None
+    created_at: float = field(default_factory=time.time)
+    last_poll: float = field(default_factory=time.time)
+
+
+# Expiry time for waiting sessions (6 minutes)
+WAITING_SESSION_EXPIRY = 360
 
 
 class ResponseManager:
@@ -96,6 +130,7 @@ class ResponseManager:
         self._chat_agent_pending: dict[tuple[int, str], deque[str]] = {}  # Using deque for O(1) popleft
         self._message_to_agent: dict[tuple[int, int], str] = {}  # (chat_id, message_id) -> request_id
         self._choices: dict[str, list[str]] = {}  # request_id -> choices for mapping
+        self._waiting_sessions: dict[str, WaitingSession] = {}  # "chat_id:project:session" -> WaitingSession
         self._default_timeout = default_timeout
         self._request_ttl = request_ttl
         self._max_pending_per_key = MAX_PENDING_PER_KEY
@@ -189,7 +224,8 @@ class ResponseManager:
         return cleaned
     
     async def create_pending(
-        self, chat_id: int, agent_id: str = "default"
+        self, chat_id: int, agent_id: str = "default",
+        project_name: str | None = None, session_name: str | None = None,
     ) -> tuple[str, asyncio.Future]:
         """
         Create a new pending request for a chat and agent.
@@ -199,6 +235,8 @@ class ResponseManager:
         Args:
             chat_id: The Telegram chat ID where the question will be sent
             agent_id: Identifier for the agent making the request
+            project_name: User-friendly project name for display
+            session_name: Task/session context for display
             
         Returns:
             Tuple of (request_id, future) where:
@@ -229,6 +267,8 @@ class ResponseManager:
             chat_id=chat_id,
             agent_id=agent_id,
             future=future,
+            project_name=project_name,
+            session_name=session_name,
         )
         
         self._pending[request_id] = pending
@@ -494,6 +534,127 @@ class ResponseManager:
         if pending is None:
             return True
         return (time.time() - pending.created_at) > self._request_ttl
+    
+    # ==================== Waiting Session Management ====================
+    
+    def _session_key(self, chat_id: int, project_name: str, session_name: str) -> str:
+        """Generate a unique key for a waiting session."""
+        return f"{chat_id}:{project_name}:{session_name}"
+    
+    def register_waiting_session(
+        self,
+        chat_id: int,
+        project_name: str,
+        session_name: str,
+        request_id: str,
+        message_id: int | None = None,
+    ) -> None:
+        """
+        Register a new waiting session when wait_for_reply is initiated.
+        
+        Args:
+            chat_id: Telegram chat ID
+            project_name: User-friendly project name
+            session_name: Task/session context
+            request_id: The pending request ID
+            message_id: Message ID user should reply to
+        """
+        key = self._session_key(chat_id, project_name, session_name)
+        self._waiting_sessions[key] = WaitingSession(
+            chat_id=chat_id,
+            project_name=project_name,
+            session_name=session_name,
+            request_id=request_id,
+            message_id=message_id,
+        )
+        logger.info(f"Registered waiting session: {key}")
+    
+    def refresh_waiting_session(
+        self,
+        chat_id: int,
+        project_name: str,
+        session_name: str,
+    ) -> bool:
+        """
+        Refresh the last_poll timestamp for a waiting session.
+        Called on each poll request to keep the session alive.
+        
+        Returns:
+            True if session exists and was refreshed, False if not found
+        """
+        key = self._session_key(chat_id, project_name, session_name)
+        if key in self._waiting_sessions:
+            self._waiting_sessions[key].last_poll = time.time()
+            return True
+        return False
+    
+    def remove_waiting_session(
+        self,
+        chat_id: int,
+        project_name: str,
+        session_name: str,
+    ) -> bool:
+        """
+        Remove a waiting session when it's resolved or cancelled.
+        
+        Returns:
+            True if session was removed, False if not found
+        """
+        key = self._session_key(chat_id, project_name, session_name)
+        if key in self._waiting_sessions:
+            del self._waiting_sessions[key]
+            logger.info(f"Removed waiting session: {key}")
+            return True
+        return False
+    
+    def remove_waiting_session_by_request_id(self, request_id: str) -> bool:
+        """Remove a waiting session by its request_id."""
+        for key, session in list(self._waiting_sessions.items()):
+            if session.request_id == request_id:
+                del self._waiting_sessions[key]
+                logger.info(f"Removed waiting session by request_id: {key}")
+                return True
+        return False
+    
+    def get_waiting_sessions(self, chat_id: int) -> list[WaitingSession]:
+        """
+        Get all active waiting sessions for a specific chat.
+        
+        Args:
+            chat_id: Telegram chat ID
+            
+        Returns:
+            List of WaitingSession objects for this chat
+        """
+        now = time.time()
+        sessions = []
+        for key, session in list(self._waiting_sessions.items()):
+            if session.chat_id != chat_id:
+                continue
+            # Check if expired (no poll for 6 minutes)
+            if (now - session.last_poll) > WAITING_SESSION_EXPIRY:
+                del self._waiting_sessions[key]
+                logger.info(f"Auto-expired waiting session: {key}")
+                continue
+            sessions.append(session)
+        return sessions
+    
+    def cleanup_expired_sessions(self) -> int:
+        """
+        Remove waiting sessions that haven't been polled in 6 minutes.
+        
+        Returns:
+            Number of sessions cleaned up
+        """
+        now = time.time()
+        expired_keys = [
+            key for key, session in self._waiting_sessions.items()
+            if (now - session.last_poll) > WAITING_SESSION_EXPIRY
+        ]
+        for key in expired_keys:
+            del self._waiting_sessions[key]
+            logger.info(f"Expired waiting session: {key}")
+        return len(expired_keys)
     
     def cleanup_expired(self) -> int:
         """

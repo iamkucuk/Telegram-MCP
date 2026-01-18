@@ -171,13 +171,16 @@ async def debug_cleanup(request):
     """
     manager = get_manager()
     total_cleaned = 0
+    sessions_cleaned = 0
     
     for context in manager._clients.values():
         cleaned = context.response_manager.cleanup_expired()
+        sessions_cleaned += context.response_manager.cleanup_expired_sessions()
         total_cleaned += cleaned
     
     return JSONResponse({
         "cleaned": total_cleaned,
+        "sessions_cleaned": sessions_cleaned,
         "status": "ok",
     })
 
@@ -409,16 +412,25 @@ async def api_poll(request):
     if pending.chat_id != chat_id:
         return JSONResponse({"error": "Request not found"}, status_code=404)
     
+    # Refresh the waiting session (keeps it alive)
+    if pending.project_name and pending.session_name:
+        base_context.response_manager.refresh_waiting_session(
+            chat_id, pending.project_name, pending.session_name
+        )
+    
     # Check if the future is already resolved
     if pending.future.done():
         try:
             raw_reply = pending.future.result()
             choices = base_context.response_manager.get_choices(request_id)
             reply = _map_choice_index(raw_reply, choices)
+            # Remove waiting session and pending request
+            base_context.response_manager.remove_waiting_session_by_request_id(request_id)
             base_context.response_manager._cleanup(request_id)
             return JSONResponse({"status": "completed", "reply": reply})
         except asyncio.TimeoutError as e:
             # Request expired via TTL - clean up and return friendly status
+            base_context.response_manager.remove_waiting_session_by_request_id(request_id)
             base_context.response_manager._cleanup(request_id)
             return JSONResponse({
                 "status": "expired",
@@ -426,6 +438,7 @@ async def api_poll(request):
             })
         except asyncio.CancelledError as e:
             # Request was cancelled - clean up and return friendly status
+            base_context.response_manager.remove_waiting_session_by_request_id(request_id)
             base_context.response_manager._cleanup(request_id)
             return JSONResponse({
                 "status": "cancelled",
@@ -433,6 +446,7 @@ async def api_poll(request):
             })
         except Exception as e:
             # Unexpected error
+            base_context.response_manager.remove_waiting_session_by_request_id(request_id)
             base_context.response_manager._cleanup(request_id)
             return JSONResponse({"error": str(e)}, status_code=500)
     
@@ -442,6 +456,7 @@ async def api_poll(request):
         raw_reply = await asyncio.wait_for(asyncio.shield(pending.future), timeout=30.0)
         choices = base_context.response_manager.get_choices(request_id)
         reply = _map_choice_index(raw_reply, choices)
+        base_context.response_manager.remove_waiting_session_by_request_id(request_id)
         base_context.response_manager._cleanup(request_id)
         return JSONResponse({"status": "completed", "reply": reply})
     except asyncio.TimeoutError:
