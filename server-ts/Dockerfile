@@ -24,8 +24,8 @@ RUN npm ci --omit=dev && npm cache clean --force
 # Copy compiled code
 COPY --from=builder /build/dist ./dist
 
-# Copy landing page if exists
-COPY landing/ ./landing/ 2>/dev/null || true
+# Copy landing page
+COPY landing/ ./landing/
 
 # Create non-root user
 RUN addgroup -g 1001 -S nodejs && \

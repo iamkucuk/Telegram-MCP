@@ -301,6 +301,13 @@ app.get('/api/poll', async (req: Request, res: Response) => {
 
         const pending = responseManager.getPending(requestId);
         if (!pending) {
+            // Check if reply was already resolved
+            const resolvedReply = responseManager.getResolvedReply(requestId);
+            if (resolvedReply !== undefined) {
+                responseManager.clearResolvedReply(requestId);
+                res.json({ status: 'completed', reply: resolvedReply });
+                return;
+            }
             res.status(404).json({ error: 'Request not found or expired' });
             return;
         }
@@ -315,34 +322,9 @@ app.get('/api/poll', async (req: Request, res: Response) => {
             responseManager.refreshWaitingSession(chatId, pending.project_name, pending.session_name);
         }
 
-        // Wait for response with timeout
-        const { requestId: reqId, promise } = await responseManager.createPending(chatId, pending.agent_id);
-        // Actually we need to wait on the existing pending, not create a new one
-        // Let me fix this logic
-
-        // The pending already has resolve/reject - we need to race with timeout
-        const timeoutPromise = new Promise<'timeout'>((resolve) => {
-            setTimeout(() => resolve('timeout'), POLL_TIMEOUT);
-        });
-
-        // Create a promise that resolves when the pending is resolved
-        const checkInterval = setInterval(() => {
-            const current = responseManager.getPending(requestId);
-            if (!current) {
-                // Already resolved and cleaned up
-                clearInterval(checkInterval);
-            }
-        }, 100);
-
-        // For now, just check if already resolved and return pending
-        // The actual promise waiting would require more complex handling
-        // Let's implement a simple polling approach
-
-        clearInterval(checkInterval);
-
-        // Since we can't easily await the external promise, return pending
-        // and let client poll again
-        res.json({ status: 'pending' });
+        // Wait for response with 30 second timeout
+        const result = await responseManager.waitForResponse(requestId, POLL_TIMEOUT);
+        res.json(result);
 
     } catch (error) {
         console.error('Error in /api/poll:', error);

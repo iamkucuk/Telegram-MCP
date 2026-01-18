@@ -1,16 +1,18 @@
 services:
-  telegram-mcp-ts:
+  telegram-mcp:
     build: .
-    container_name: telegram-mcp-ts
+    container_name: telegram-mcp
     restart: unless-stopped
     ports:
-      - "9000:8000"  # Different port from Python server
+      - "8000:8000"  # Same port as Python server for proxy compatibility
     environment:
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
       - NODE_ENV=production
       - PORT=8000
     volumes:
       - ./data:/app/data
+    networks:
+      - telegram-mcp_default
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8000/health"]
       interval: 30s
@@ -22,3 +24,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+networks:
+  telegram-mcp_default:
+    external: true

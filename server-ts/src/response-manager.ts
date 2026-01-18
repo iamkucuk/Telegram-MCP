@@ -26,6 +26,8 @@ export class ResponseManager {
     private _messageToRequest: Map<string, string> = new Map(); // "chatId:messageId" -> request_id
     private _choices: Map<string, string[]> = new Map(); // request_id -> choices
     private _waitingSessions: Map<string, WaitingSession> = new Map(); // "chatId:project:session" -> session
+    private _resolvedReplies: Map<string, string | MediaReply> = new Map(); // request_id -> reply (stored temporarily)
+    private _promises: Map<string, Promise<string | MediaReply>> = new Map(); // request_id -> promise
 
     private defaultTimeout: number;
     private requestTtl: number;
@@ -160,6 +162,7 @@ export class ResponseManager {
         };
 
         this._pending.set(requestId, pending);
+        this._promises.set(requestId, promise);
 
         const newList = [...existing, requestId];
         this._chatAgentPending.set(key, newList);
@@ -212,6 +215,9 @@ export class ResponseManager {
             return false;
         }
 
+        // Store reply for later retrieval
+        this._resolvedReplies.set(requestId, replyText);
+
         // Resolve!
         pending.resolve(replyText);
         console.info(`Resolved by messageId: chat=${chatId}, msg=${messageId}, request=${requestId.slice(0, 8)}...`);
@@ -246,6 +252,9 @@ export class ResponseManager {
             this.cleanup(requestId);
             return this.resolve(chatId, replyText, agentId);
         }
+
+        // Store reply for later retrieval
+        this._resolvedReplies.set(requestId, replyText);
 
         // Resolve
         pending.resolve(replyText);
@@ -286,8 +295,76 @@ export class ResponseManager {
             this._messageToRequest.delete(`${pending.chat_id}:${pending.message_id}`);
         }
 
+        // Remove promise
+        this._promises.delete(requestId);
+
         // Remove waiting session
         this.removeWaitingSessionByRequestId(requestId);
+
+        // Note: We don't remove from _resolvedReplies here - let it be retrieved by poll endpoint
+    }
+
+    /**
+     * Get the resolved reply for a request (if it was resolved)
+     */
+    getResolvedReply(requestId: string): string | MediaReply | undefined {
+        return this._resolvedReplies.get(requestId);
+    }
+
+    /**
+     * Clear the resolved reply after it's been retrieved
+     */
+    clearResolvedReply(requestId: string): void {
+        this._resolvedReplies.delete(requestId);
+    }
+
+    /**
+     * Wait for a response with timeout
+     */
+    async waitForResponse(
+        requestId: string,
+        timeoutMs: number
+    ): Promise<{ status: 'completed' | 'pending' | 'expired'; reply?: string | MediaReply }> {
+        const promise = this._promises.get(requestId);
+
+        if (!promise) {
+            // Check if already resolved
+            const reply = this._resolvedReplies.get(requestId);
+            if (reply) {
+                this._resolvedReplies.delete(requestId);
+                return { status: 'completed', reply };
+            }
+            return { status: 'expired' };
+        }
+
+        const timeoutPromise = new Promise<'timeout'>((resolve) => {
+            setTimeout(() => resolve('timeout'), timeoutMs);
+        });
+
+        try {
+            const result = await Promise.race([promise, timeoutPromise]);
+
+            if (result === 'timeout') {
+                return { status: 'pending' };
+            }
+
+            // Map button index to choice if applicable
+            const choices = this._choices.get(requestId);
+            let reply = result;
+            if (choices && choices.length > 0 && typeof result === 'string') {
+                const idx = parseInt(result, 10);
+                if (!isNaN(idx) && idx >= 0 && idx < choices.length) {
+                    reply = choices[idx];
+                }
+            }
+
+            this.cleanup(requestId);
+            this._resolvedReplies.delete(requestId);
+
+            return { status: 'completed', reply };
+        } catch (error) {
+            return { status: 'expired' };
+        }
     }
 
     // ============================================================================
