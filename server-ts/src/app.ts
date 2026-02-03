@@ -91,13 +91,20 @@ app.get('/stats', async (req: Request, res: Response) => {
         return;
     }
 
-    // TODO: Implement analytics
-    res.json({
-        unique_users: 0,
-        total_requests: 0,
-        tool_usage: {},
-        users_by_activity: [],
-    });
+    // Get stats from persistent analytics
+    const { getAnalytics } = await import('./analytics.js');
+    const stats = getAnalytics().getStats();
+
+    // Update Prometheus gauges
+    metrics.updateUserStats(
+        stats.unique_users,
+        stats.total_requests,
+        stats.total_messages_sent,
+        stats.total_messages_received,
+        stats.active_users_24h
+    );
+
+    res.json(stats);
 });
 
 app.get('/metrics', async (req: Request, res: Response) => {
@@ -105,6 +112,17 @@ app.get('/metrics', async (req: Request, res: Response) => {
         res.status(403).json({ error: 'Forbidden - internal only' });
         return;
     }
+
+    // Update Prometheus gauges from persistent analytics
+    const { getAnalytics } = await import('./analytics.js');
+    const stats = getAnalytics().getStats();
+    metrics.updateUserStats(
+        stats.unique_users,
+        stats.total_requests,
+        stats.total_messages_sent,
+        stats.total_messages_received,
+        stats.active_users_24h
+    );
 
     res.set('Content-Type', registry.contentType);
     res.send(await registry.metrics());
@@ -554,6 +572,9 @@ app.get('/api/poll', async (req: Request, res: Response) => {
             res.status(404).json({ error: 'Request not found' });
             return;
         }
+
+        // Refresh TTL on each poll (sliding window timeout)
+        responseManager.refreshPending(requestId);
 
         // Refresh waiting session
         if (pending.project_name && pending.session_name) {

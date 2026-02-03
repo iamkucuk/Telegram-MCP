@@ -37,7 +37,11 @@ export class ResponseManager {
         requestTtl: number = DEFAULT_REQUEST_TTL
     ) {
         this.defaultTimeout = defaultTimeout;
-        this.requestTtl = requestTtl;
+        // Allow override via environment variable (in seconds)
+        this.requestTtl = process.env.REQUEST_TTL 
+            ? parseInt(process.env.REQUEST_TTL, 10) 
+            : requestTtl;
+        console.info(`ResponseManager initialized with TTL: ${this.requestTtl}s (${this.requestTtl / 3600}h)`);
     }
 
     // ============================================================================
@@ -62,15 +66,27 @@ export class ResponseManager {
         const pending = this._pending.get(requestId);
         if (!pending) return undefined;
 
-        // Check if expired
+        // Check if expired (based on last_poll, not created_at)
         if (this.isExpired(requestId)) {
-            console.warn(`get_pending: request ${requestId} expired, cleaning up`);
-            pending.reject(new Error(`Request expired after ${this.requestTtl}s TTL`));
+            console.warn(`get_pending: request ${requestId} expired (no poll for ${this.requestTtl}s), cleaning up`);
+            pending.reject(new Error(`Request expired - no polling activity for ${this.requestTtl}s`));
             this.cleanup(requestId);
             return undefined;
         }
 
         return pending;
+    }
+
+    /**
+     * Refresh the TTL for a pending request (called on each poll)
+     */
+    refreshPending(requestId: string): boolean {
+        const pending = this._pending.get(requestId);
+        if (!pending) return false;
+
+        pending.last_poll = Date.now();
+        console.debug(`Refreshed TTL for request ${requestId.slice(0, 8)}...`);
+        return true;
     }
 
     private _keyFor(chatId: number, agentId: string): string {
@@ -94,10 +110,10 @@ export class ResponseManager {
                 continue;
             }
 
-            // Expired
-            if (Date.now() - pending.created_at > this.requestTtl * 1000) {
-                console.warn(`Recovery: expired request_id ${requestId} for key ${key}`);
-                pending.reject(new Error(`Request expired after ${this.requestTtl}s TTL`));
+            // Expired (check last_poll, not created_at)
+            if (Date.now() - pending.last_poll > this.requestTtl * 1000) {
+                console.warn(`Recovery: expired request_id ${requestId} for key ${key} (no poll activity)`);
+                pending.reject(new Error(`Request expired - no polling activity for ${this.requestTtl}s`));
                 this._pending.delete(requestId);
                 cleaned++;
                 continue;
@@ -150,13 +166,15 @@ export class ResponseManager {
             rejectRef = reject;
         });
 
+        const now = Date.now();
         const pending: PendingRequest = {
             request_id: requestId,
             chat_id: chatId,
             agent_id: agentId,
             resolve: resolveRef!,
             reject: rejectRef!,
-            created_at: Date.now(),
+            created_at: now,
+            last_poll: now,  // Initialize with current time
             project_name: projectName,
             session_name: sessionName,
         };
@@ -207,10 +225,10 @@ export class ResponseManager {
             return false;
         }
 
-        // Check expired
-        if (Date.now() - pending.created_at > this.requestTtl * 1000) {
-            console.warn(`resolveByMessageId: request ${requestId} expired`);
-            pending.reject(new Error(`Request expired after ${this.requestTtl}s TTL`));
+        // Check expired (based on last_poll)
+        if (Date.now() - pending.last_poll > this.requestTtl * 1000) {
+            console.warn(`resolveByMessageId: request ${requestId} expired (no poll activity)`);
+            pending.reject(new Error(`Request expired - no polling activity for ${this.requestTtl}s`));
             this.cleanup(requestId);
             return false;
         }
@@ -246,9 +264,9 @@ export class ResponseManager {
             return this.resolve(chatId, replyText, agentId);
         }
 
-        // Expired
-        if (Date.now() - pending.created_at > this.requestTtl * 1000) {
-            pending.reject(new Error(`Request expired after ${this.requestTtl}s TTL`));
+        // Expired (based on last_poll)
+        if (Date.now() - pending.last_poll > this.requestTtl * 1000) {
+            pending.reject(new Error(`Request expired - no polling activity for ${this.requestTtl}s`));
             this.cleanup(requestId);
             return this.resolve(chatId, replyText, agentId);
         }
@@ -462,7 +480,8 @@ export class ResponseManager {
     isExpired(requestId: string): boolean {
         const pending = this._pending.get(requestId);
         if (!pending) return true;
-        return Date.now() - pending.created_at > this.requestTtl * 1000;
+        // Check last_poll instead of created_at for sliding window
+        return Date.now() - pending.last_poll > this.requestTtl * 1000;
     }
 
     cleanupExpired(): number {
@@ -470,10 +489,11 @@ export class ResponseManager {
         let cleaned = 0;
 
         for (const [requestId, pending] of this._pending.entries()) {
-            if (now - pending.created_at > this.requestTtl * 1000) {
-                pending.reject(new Error(`Request expired after ${this.requestTtl}s TTL`));
+            // Check last_poll for sliding window timeout
+            if (now - pending.last_poll > this.requestTtl * 1000) {
+                pending.reject(new Error(`Request expired - no polling activity for ${this.requestTtl}s`));
                 this.cleanup(requestId);
-                console.warn(`Expired pending request: ${requestId}`);
+                console.warn(`Expired pending request: ${requestId} (no poll activity for ${this.requestTtl}s)`);
                 cleaned++;
             }
         }

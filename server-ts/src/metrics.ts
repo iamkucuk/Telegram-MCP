@@ -55,6 +55,25 @@ export const totalRequests = new Gauge({
     registers: [registry],
 });
 
+export const activeUsers24h = new Gauge({
+    name: 'telegram_mcp_active_users_24h',
+    help: 'Users active in the last 24 hours',
+    registers: [registry],
+});
+
+// All-time counters (persist across restarts)
+export const totalMessagesSentAlltime = new Gauge({
+    name: 'telegram_mcp_total_messages_sent_alltime',
+    help: 'Total messages sent to Telegram (all-time, persisted)',
+    registers: [registry],
+});
+
+export const totalMessagesReceivedAlltime = new Gauge({
+    name: 'telegram_mcp_total_messages_received_alltime',
+    help: 'Total messages received from Telegram (all-time, persisted)',
+    registers: [registry],
+});
+
 export const buttonChoices = new Counter({
     name: 'telegram_mcp_button_choices_total',
     help: 'Total messages with button choices',
@@ -91,10 +110,14 @@ export function trackRequest(
 
 export function trackMessageSent(type: string): void {
     messagesSent.labels(type).inc();
+    // Also track in persistent analytics
+    import('./analytics.js').then(({ getAnalytics }) => getAnalytics().trackMessageSent(type));
 }
 
 export function trackMessageReceived(type: string): void {
     messagesReceived.labels(type).inc();
+    // Also track in persistent analytics
+    import('./analytics.js').then(({ getAnalytics }) => getAnalytics().trackMessageReceived(type));
 }
 
 export function trackButtonChoices(): void {
@@ -109,7 +132,16 @@ export function trackToolUsage(tool: string): void {
     toolUsage.labels(tool).inc();
 }
 
-export function updateUserStats(uniqueUsers: number, totalReqs: number): void {
+export function updateUserStats(
+    uniqueUsers: number,
+    totalReqs: number,
+    totalMsgSent: number = 0,
+    totalMsgReceived: number = 0,
+    usersActive24h: number = 0
+): void {
     activeUsers.set(uniqueUsers);
     totalRequests.set(totalReqs);
+    totalMessagesSentAlltime.set(totalMsgSent);
+    totalMessagesReceivedAlltime.set(totalMsgReceived);
+    activeUsers24h.set(usersActive24h);
 }

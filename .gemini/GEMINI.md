@@ -17,26 +17,28 @@ MCP Client (Antigravity) ←stdio→ telegram-mcp (pip) ←HTTPS→ API Server (
 ```
 
 - **client/** - Thin stdio client (PyPI: telegram-mcp)
-- **server/** - Backend API (deployed on Juno)
+- **server/** - Python backend (legacy, NOT deployed)
+- **server-ts/** - TypeScript backend (PRODUCTION on Juno)
 - **gh-pages branch** - Landing page for GitHub Pages
 
 ## Code Style
 
-- Python 3.10+
-- Use async/await for all I/O
-- Type hints required
+- **Server (TypeScript)**: Node.js 20+, TypeScript, Express, Telegraf
+- **Client (Python)**: Python 3.10+, async/await, type hints
 - Follow existing patterns in codebase
 
 ## Common Commands
 
 - `pip install -e client/` - Install client locally
 - `cd client && python -m build && twine upload dist/*` - Publish to PyPI
-- `rsync -avz server/ juno:/home/furkan/deployments/telegram-mcp/` - Deploy server
+- `rsync -avz server-ts/ juno:/home/furkan/deployments/telegram-mcp-ts/` - Deploy TS server
+- `ssh juno "cd /home/furkan/deployments/telegram-mcp-ts && npm run build && docker-compose up -d --build"` - Rebuild
 - `ssh juno "docker logs telegram-mcp --tail 50"` - Check server logs
 
 ## Deployment
 
-- **Server**: Juno (45.152.161.163), container: telegram-mcp-server, port 8000
+- **Server**: Juno (45.152.161.163), container: telegram-mcp, port 8000
+- **Server Path**: `/home/furkan/deployments/telegram-mcp-ts/`
 - **Domain**: telegram-mcp.furkankucuk.net (Nginx Proxy Manager)
 - **GitHub Pages**: gh-pages branch → iamkucuk.github.io/Telegram-MCP/
 - **PyPI**: https://pypi.org/project/telegram-mcp/
@@ -44,9 +46,9 @@ MCP Client (Antigravity) ←stdio→ telegram-mcp (pip) ←HTTPS→ API Server (
 ## When Modifying
 
 1. **Client changes**: Edit `client/telegram_mcp/__init__.py`, bump version in `client/pyproject.toml`
-2. **Server changes**: Edit `server/telegram_mcp/`, then rsync + docker rebuild
-3. **Landing page**: Update `server/landing/index.html`, rsync to Juno, AND update gh-pages branch
-4. **New API endpoint**: Add handler in `server/telegram_mcp/__main__.py`, add tool in `client/telegram_mcp/__init__.py`
+2. **Server changes**: Edit `server-ts/src/`, build with `npm run build`, then rsync + docker rebuild
+3. **Landing page**: Update `server-ts/landing/index.html`, rsync to Juno, AND update gh-pages branch
+4. **New API endpoint**: Add handler in `server-ts/src/app.ts`, add tool in `client/telegram_mcp/__init__.py`
 
 ## Key Design Decisions
 

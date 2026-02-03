@@ -54,6 +54,7 @@ docker-compose up -d
 - `TELEGRAM_BOT_TOKEN` - Bot token from @BotFather (required for shared bot mode)
 - `TELEGRAM_CHAT_ID` - Default chat ID (optional)
 - `ANALYTICS_PATH` - Path for analytics JSON file (default: `/app/data/analytics.json`)
+- `REQUEST_TTL` - Sliding window timeout in seconds (default: 3600 = 1 hour, refreshed on each poll)
 
 ## HTTP Headers
 

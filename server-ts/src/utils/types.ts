@@ -83,6 +83,7 @@ export interface PendingRequest {
     reject: (reason: Error) => void;
     message_id?: number;
     created_at: number;
+    last_poll: number;  // Track last poll time for sliding window timeout
     project_name?: string;
     session_name?: string;
 }
@@ -158,7 +159,7 @@ export interface ChatInfo {
 // Constants
 // ============================================================================
 
-export const DEFAULT_REQUEST_TTL = 3600; // 1 hour
+export const DEFAULT_REQUEST_TTL = 3600; // 1 hour (sliding window - refreshed on each poll)
 export const DEFAULT_TIMEOUT = 300; // 5 minutes  
 export const WAITING_SESSION_EXPIRY = 360; // 6 minutes
 export const MAX_PENDING_PER_KEY = 10;
